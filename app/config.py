@@ -25,6 +25,20 @@ class Settings:
     postgres_user: str = "bot"
     log_level: str = "INFO"
     health_port: int = 8080
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+    llm_api_key: str = field(default="", repr=False)
+    llm_model: str = "openai/gpt-4.1-mini"
+    llm_timeout: int = 30
+    llm_max_tokens: int = 1024
+    history_messages: int = 16
+    context_bytes: int = 20000
+
+    def validate_llm(self) -> None:
+        if not self.llm_model.strip():
+            raise ConfigError("LLM_MODEL: укажите имя модели.")
+        address = urlsplit(self.llm_base_url)
+        if address.hostname not in {"localhost", "127.0.0.1", "::1"} and not self.llm_api_key:
+            raise ConfigError("LLM_API_KEY: задайте ключ выбранного провайдера.")
 
     @classmethod
     def load(
@@ -39,13 +53,16 @@ class Settings:
             return values.get(key) or default
 
         def port(key: str, default: str) -> int:
+            return integer(key, default, 1, 65535)
+
+        def integer(key: str, default: str, low: int, high: int) -> int:
             try:
                 result = int(value(key, default))
-                if not 1 <= result <= 65535:
+                if not low <= result <= high:
                     raise ValueError
                 return result
             except ValueError:
-                raise ConfigError(f"{key}: нужен номер порта от 1 до 65535.") from None
+                raise ConfigError(f"{key}: нужно целое число от {low} до {high}.") from None
 
         token = value("BOT_TOKEN")
         try:
@@ -76,6 +93,22 @@ class Settings:
         level = value("LOG_LEVEL", "INFO").upper()
         if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ConfigError("LOG_LEVEL: используйте DEBUG, INFO, WARNING, ERROR или CRITICAL.")
+        base_url = value("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+        try:
+            address = urlsplit(base_url)
+            local = address.hostname in {"localhost", "127.0.0.1", "::1"}
+            if (
+                address.scheme not in {"http", "https"}
+                or not address.hostname
+                or address.username is not None
+                or address.query
+                or address.fragment
+                or (address.scheme == "http" and not local)
+            ):
+                raise ValueError
+            _ = address.port
+        except ValueError:
+            raise ConfigError("LLM_BASE_URL: укажите адрес API без учётных данных.") from None
         return cls(
             bot_token=token,
             postgres_password=password,
@@ -86,4 +119,11 @@ class Settings:
             postgres_user=value("POSTGRES_USER", "bot"),
             log_level=level,
             health_port=port("HEALTH_PORT", "8080"),
+            llm_base_url=base_url,
+            llm_api_key=value("LLM_API_KEY"),
+            llm_model=value("LLM_MODEL", "openai/gpt-4.1-mini"),
+            llm_timeout=integer("LLM_TIMEOUT", "30", 1, 120),
+            llm_max_tokens=integer("LLM_MAX_TOKENS", "1024", 16, 8192),
+            history_messages=integer("HISTORY_MESSAGES", "16", 0, 100),
+            context_bytes=integer("CONTEXT_BYTES", "20000", 1024, 500000),
         )

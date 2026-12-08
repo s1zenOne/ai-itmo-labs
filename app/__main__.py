@@ -3,11 +3,14 @@ import asyncio
 import logging
 
 from aiogram import Dispatcher
+from aiohttp import ClientSession
 
 from app.config import ConfigError, Settings
-from app.db import create_pool
-from app.handlers.echo import router
+from app.db import create_pool, migrate
+from app.dialog import Conversation, DialogStore
+from app.handlers.assistant import assistant_router
 from app.health import HealthState, start_health_server
+from app.llm import Model
 from app.logging_setup import configure_logging
 from app.telegram import create_bot
 
@@ -18,6 +21,7 @@ async def run(settings: Settings) -> None:
     state = HealthState()
     bot = create_bot(settings)
     runner = None
+    session = None
     try:
         state.pool = await create_pool(settings)
         logger.info("PostgreSQL подключён: SELECT 1 выполнен.")
@@ -31,13 +35,17 @@ async def run(settings: Settings) -> None:
                 "или используйте отдельного учебного бота."
             )
         logger.info("Telegram доступен. Бот @%s запускает polling.", me.username)
+        await migrate(state.pool)
+        session = ClientSession()
+        conversation = Conversation(DialogStore(state.pool), Model(session, settings), settings)
         dispatcher = Dispatcher()
-        dispatcher.include_router(router)
+        dispatcher.include_router(assistant_router())
         runner = await start_health_server(state, settings.health_port)
         state.polling_task = asyncio.create_task(
             dispatcher.start_polling(
                 bot,
                 db=state.pool,
+                conversation=conversation,
                 allowed_updates=dispatcher.resolve_used_update_types(),
                 close_bot_session=False,
             )
@@ -51,6 +59,8 @@ async def run(settings: Settings) -> None:
             await asyncio.gather(state.polling_task, return_exceptions=True)
         if runner:
             await runner.cleanup()
+        if session:
+            await session.close()
         await bot.session.close()
         if state.pool:
             try:
@@ -61,11 +71,12 @@ async def run(settings: Settings) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Учебный текстовый эхо-бот")
+    parser = argparse.ArgumentParser(description="Учебный ассистент в Telegram")
     parser.add_argument("--env-file", default=".env")
     args = parser.parse_args()
     try:
         settings = Settings.load(args.env_file)
+        settings.validate_llm()
     except ConfigError as exc:
         print(str(exc))
         return 1
