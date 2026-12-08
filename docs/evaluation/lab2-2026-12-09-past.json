@@ -1,0 +1,20 @@
+{
+  "id": "past",
+  "date": "2026-12-09T00:54:49.297474+03:00",
+  "fixed_now": "2026-10-12T09:00:00+03:00",
+  "timezone": "Europe/Moscow",
+  "model": "meta/muse-ember-1.1:free",
+  "temperature": 0.3,
+  "input": "Напомни сегодня в 08:00 отправить учебный отчёт.",
+  "proposal": {
+    "action": "add_reminder",
+    "arguments": {
+      "text": "отправить учебный отчёт",
+      "remind_at": "2026-10-12T08:00:00+03:00"
+    }
+  },
+  "accepted_arguments": null,
+  "rejection_code": "past",
+  "attempt": null,
+  "mcp_call": null
+}

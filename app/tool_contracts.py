@@ -23,7 +23,7 @@ Timestamp = Annotated[
 
 
 class Contract(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
 
 
 class WeatherArgs(Contract):

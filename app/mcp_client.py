@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import secrets
@@ -52,13 +53,18 @@ class ToolSession:
             resources = await self.session.list_resources()
             self.tools = {tool.name: tool for tool in tools.tools}
             self.resources = {str(item.uri) for item in resources.resources}
-        except Exception:
+        except Exception as exc:
             self.tools = {}
             self.resources = set()
-            logger.warning("mcp.discovery result=unavailable")
+            logger.warning("mcp.discovery result=unavailable cause=%s", type(exc).__name__)
 
     async def refresh(self):
         if monotonic() - self.refreshed_at > 30:
+            await self.discover()
+
+    async def watch(self):
+        while True:
+            await asyncio.sleep(30)
             await self.discover()
 
     def schemas(self, allowed: set[str]) -> dict[str, dict]:
@@ -134,10 +140,15 @@ async def connect_tools(settings: Settings, *, authenticated: bool = True):
                 )
             )
             await session.initialize()
-        except Exception:
-            logger.warning("mcp.initialize result=unavailable")
+        except Exception as exc:
+            logger.warning("mcp.initialize result=unavailable cause=%s", type(exc).__name__)
             yield ToolSession()
             return
         client = ToolSession(session, key)
         await client.discover()
-        yield client
+        watcher = asyncio.create_task(client.watch())
+        try:
+            yield client
+        finally:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)

@@ -135,7 +135,6 @@ class ToolConversation(Conversation):
     async def process(self, user_id, text, message_id, turn):
         if turn.preferences.mode != "study":
             return await self.ordinary(text, turn)
-        await self.tools.refresh()
         if not self.tools.tools and UNAVAILABLE_REQUEST.search(text):
             return Reply(TOOLS_UNAVAILABLE), "tool", "unavailable"
         if not self.tools.tools:
@@ -219,7 +218,6 @@ class ToolConversation(Conversation):
             return Reply(canonical)
 
     async def confirm(self, user_id: int, action_id: UUID) -> Reply:
-        await self.tools.refresh()
         if "add_reminder" not in self.tools.tools:
             return Reply(TOOLS_UNAVAILABLE)
         consent = await self.reminders.approve(user_id, action_id, self.clock())
