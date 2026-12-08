@@ -41,6 +41,10 @@ services:
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
       HISTORY_MESSAGES: ${HISTORY_MESSAGES:-16}
       CONTEXT_BYTES: ${CONTEXT_BYTES:-20000}
+      MCP_ENABLED: ${MCP_ENABLED:-1}
+      MCP_TIMEOUT: ${MCP_TIMEOUT:-20}
+      SCHEDULE_TIMEZONE: ${SCHEDULE_TIMEZONE:-Europe/Moscow}
+      SCHEDULE_SOURCE: ${SCHEDULE_SOURCE:-}
     depends_on:
       db:
         condition: service_healthy

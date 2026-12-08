@@ -57,6 +57,12 @@ class DialogStore:
                 "UPDATE students SET mode = COALESCE($2, mode) WHERE user_id = $1", user_id, mode
             )
             await connection.execute("DELETE FROM dialog_turns WHERE user_id = $1", user_id)
+            await connection.execute("DELETE FROM reminder_drafts WHERE user_id = $1", user_id)
+            await connection.execute(
+                """UPDATE confirmations SET status = 'cancelled'
+                   WHERE user_id = $1 AND status = 'pending'""",
+                user_id,
+            )
 
     async def begin(self, user_id: int, text: str, limit: int) -> Turn:
         async with self.pool.acquire() as connection, connection.transaction():

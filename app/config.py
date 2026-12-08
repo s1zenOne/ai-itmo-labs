@@ -32,6 +32,10 @@ class Settings:
     llm_max_tokens: int = 1024
     history_messages: int = 16
     context_bytes: int = 20000
+    mcp_enabled: bool = True
+    schedule_source: str = ""
+    schedule_timezone: str = "Europe/Moscow"
+    mcp_timeout: int = 20
 
     def validate_llm(self) -> None:
         if not self.llm_model.strip():
@@ -109,6 +113,16 @@ class Settings:
             _ = address.port
         except ValueError:
             raise ConfigError("LLM_BASE_URL: укажите адрес API без учётных данных.") from None
+        from app.reminder_time import zone
+
+        schedule_timezone = value("SCHEDULE_TIMEZONE", "Europe/Moscow")
+        try:
+            zone(schedule_timezone)
+        except ValueError:
+            raise ConfigError("SCHEDULE_TIMEZONE: укажите существующую IANA-зону.") from None
+        enabled = value("MCP_ENABLED", "1")
+        if enabled not in {"0", "1"}:
+            raise ConfigError("MCP_ENABLED: укажите 0 или 1.")
         return cls(
             bot_token=token,
             postgres_password=password,
@@ -126,4 +140,8 @@ class Settings:
             llm_max_tokens=integer("LLM_MAX_TOKENS", "1024", 16, 8192),
             history_messages=integer("HISTORY_MESSAGES", "16", 0, 100),
             context_bytes=integer("CONTEXT_BYTES", "20000", 1024, 500000),
+            mcp_enabled=enabled == "1",
+            schedule_source=value("SCHEDULE_SOURCE"),
+            schedule_timezone=schedule_timezone,
+            mcp_timeout=integer("MCP_TIMEOUT", "20", 1, 120),
         )

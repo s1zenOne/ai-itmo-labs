@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-09T00:35:25.177507+03:00",
+  "model": "meta/muse-ember-1.1:free",
+  "temperature": 0.3,
+  "max_tokens": 2048,
+  "context": {
+    "now": "2026-10-12T09:00:00+03:00",
+    "timezone": "Europe/Moscow"
+  },
+  "refined": true,
+  "correct_actions": 2,
+  "total": 2,
+  "correct_arguments": 2,
+  "total_arguments": 2,
+  "rows": [
+    {
+      "id": "weather_2",
+      "expected_action": "get_weather",
+      "expected_arguments": {
+        "city": "Казань"
+      },
+      "proposed_action": "get_weather",
+      "proposed_arguments": {
+        "city": "Казань"
+      },
+      "accepted_action": "get_weather",
+      "accepted_arguments": {
+        "city": "Казань"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_weather",
+      "mcp_call": "get_weather",
+      "result": "ambiguous",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 1710,
+      "input_tokens": 737,
+      "output_tokens": 497,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "weather_3",
+      "expected_action": "get_weather",
+      "expected_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "proposed_action": "get_weather",
+      "proposed_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "accepted_action": "get_weather",
+      "accepted_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_weather",
+      "mcp_call": "get_weather",
+      "result": "ambiguous",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 1797,
+      "input_tokens": 738,
+      "output_tokens": 552,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    }
+  ]
+}

@@ -1,18 +1,22 @@
 import argparse
 import asyncio
 import logging
+from contextlib import AsyncExitStack
 
 from aiogram import Dispatcher
 from aiohttp import ClientSession
 
 from app.config import ConfigError, Settings
 from app.db import create_pool, migrate
-from app.dialog import Conversation, DialogStore
+from app.dialog import DialogStore
 from app.handlers.assistant import assistant_router
+from app.handlers.tools import tools_router
 from app.health import HealthState, start_health_server
 from app.llm import Model
 from app.logging_setup import configure_logging
+from app.mcp_client import connect_tools
 from app.telegram import create_bot
+from app.tool_dialog import ToolConversation
 
 logger = logging.getLogger("app")
 
@@ -21,7 +25,7 @@ async def run(settings: Settings) -> None:
     state = HealthState()
     bot = create_bot(settings)
     runner = None
-    session = None
+    resources = AsyncExitStack()
     try:
         state.pool = await create_pool(settings)
         logger.info("PostgreSQL подключён: SELECT 1 выполнен.")
@@ -36,9 +40,16 @@ async def run(settings: Settings) -> None:
             )
         logger.info("Telegram доступен. Бот @%s запускает polling.", me.username)
         await migrate(state.pool)
-        session = ClientSession()
-        conversation = Conversation(DialogStore(state.pool), Model(session, settings), settings)
+        session = await resources.enter_async_context(ClientSession())
+        tools = await resources.enter_async_context(connect_tools(settings))
+        conversation = ToolConversation(
+            DialogStore(state.pool),
+            Model(session, settings),
+            settings,
+            tools,
+        )
         dispatcher = Dispatcher()
+        dispatcher.include_router(tools_router())
         dispatcher.include_router(assistant_router())
         runner = await start_health_server(state, settings.health_port)
         state.polling_task = asyncio.create_task(
@@ -59,15 +70,16 @@ async def run(settings: Settings) -> None:
             await asyncio.gather(state.polling_task, return_exceptions=True)
         if runner:
             await runner.cleanup()
-        if session:
-            await session.close()
-        await bot.session.close()
-        if state.pool:
-            try:
-                async with asyncio.timeout(10):
-                    await state.pool.close()
-            except TimeoutError:
-                state.pool.terminate()
+        try:
+            await resources.aclose()
+        finally:
+            await bot.session.close()
+            if state.pool:
+                try:
+                    async with asyncio.timeout(10):
+                        await state.pool.close()
+                except TimeoutError:
+                    state.pool.terminate()
 
 
 def main() -> int:
