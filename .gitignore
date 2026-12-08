@@ -1,6 +1,8 @@
 .venv/
 .env
-.env.cloud
+.env.*
+!.env.example
+.env[ ]*
 .deploy/
 __pycache__/
 .pytest_cache/
