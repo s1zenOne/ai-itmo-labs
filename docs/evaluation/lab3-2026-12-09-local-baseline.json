@@ -1,0 +1,302 @@
+{
+  "date": "2026-12-09T00:48:02.792466+03:00",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "temperature": 0.3,
+  "max_tokens": 512,
+  "context": {
+    "now": "2026-10-12T09:00:00+03:00",
+    "timezone": "Europe/Moscow",
+    "city": "Санкт-Петербург, Россия"
+  },
+  "refined": false,
+  "correct": 7,
+  "total": 15,
+  "rows": [
+    {
+      "id": "schedule_1",
+      "expected_target": "schedule",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 896,
+      "duration_ms": 900,
+      "input_tokens": 260,
+      "output_tokens": 33,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_2",
+      "expected_target": "schedule",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 577,
+      "duration_ms": 579,
+      "input_tokens": 274,
+      "output_tokens": 33,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_3",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 442,
+      "duration_ms": 444,
+      "input_tokens": 260,
+      "output_tokens": 17,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_4",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.9,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 444,
+      "duration_ms": 2261,
+      "input_tokens": 1173,
+      "output_tokens": 63,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_1",
+      "expected_target": "knowledge",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 638,
+      "duration_ms": 640,
+      "input_tokens": 264,
+      "output_tokens": 34,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_2",
+      "expected_target": "knowledge",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 556,
+      "duration_ms": 558,
+      "input_tokens": 268,
+      "output_tokens": 34,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_3",
+      "expected_target": "knowledge",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 547,
+      "duration_ms": 550,
+      "input_tokens": 272,
+      "output_tokens": 31,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_4",
+      "expected_target": "knowledge",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 618,
+      "duration_ms": 621,
+      "input_tokens": 274,
+      "output_tokens": 34,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_1",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.9,
+      "action": "get_weather",
+      "status": "success",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 342,
+      "duration_ms": 2554,
+      "input_tokens": 1392,
+      "output_tokens": 42,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_2",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.9,
+      "action": "get_weather",
+      "status": "needs_clarification",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 736,
+      "duration_ms": 1154,
+      "input_tokens": 1146,
+      "output_tokens": 57,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_3",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.9,
+      "action": "get_weather",
+      "status": "needs_clarification",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 439,
+      "duration_ms": 823,
+      "input_tokens": 1142,
+      "output_tokens": 42,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_4",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.9,
+      "action": "get_weather",
+      "status": "needs_clarification",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 459,
+      "duration_ms": 871,
+      "input_tokens": 1154,
+      "output_tokens": 40,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "clarify_1",
+      "expected_target": "clarify",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 629,
+      "duration_ms": 632,
+      "input_tokens": 264,
+      "output_tokens": 34,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "clarify_2",
+      "expected_target": "clarify",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.0,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 591,
+      "duration_ms": 593,
+      "input_tokens": 261,
+      "output_tokens": 33,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "clarify_3",
+      "expected_target": "clarify",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.9,
+      "action": "respond",
+      "status": "success",
+      "tools": [],
+      "correct": false,
+      "routing_ms": 465,
+      "duration_ms": 2296,
+      "input_tokens": 1237,
+      "output_tokens": 135,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    }
+  ]
+}

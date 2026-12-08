@@ -13,8 +13,13 @@ from mcp.types import TextResourceContents
 from pydantic import AnyUrl, ValidationError
 
 from app.config import Settings
+from app.materials import CATALOG, MATERIAL_OUTPUT, Catalog
 from app.reminders import Consent, signature
 from app.tool_contracts import OUTPUTS, WEEK, ErrorResult, WeekResult
+from app.traces import span
+
+OUTPUT_CONTRACTS = {**OUTPUTS, "search_materials": MATERIAL_OUTPUT}
+RESOURCE_CONTRACTS = {WEEK: WeekResult, CATALOG: Catalog}
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +80,7 @@ class ToolSession:
         }
 
     async def call(self, name, args, allowed: set[str], *, consent: Consent | None = None):
-        if name not in allowed or name not in OUTPUTS:
+        if name not in allowed or name not in OUTPUT_CONTRACTS:
             return ErrorResult(code="forbidden")
         if self.session is None or name not in self.tools:
             return ErrorResult(code="unavailable")
@@ -88,37 +93,44 @@ class ToolSession:
                 "itmo_consent": str(consent.id),
                 "itmo_proof": signature(self.key, consent.id, consent.user_id),
             }
-        try:
-            reply = await self.session.call_tool(name, args.model_dump(mode="json"), meta=meta)
-            if reply.isError:
-                return ErrorResult(code="bad_response")
-            return OUTPUTS[name].validate_json(json.dumps(reply.structuredContent))
-        except ValidationError:
-            return ErrorResult(code="bad_response")
-        except TimeoutError:
-            return ErrorResult(code="timeout")
-        except Exception:
-            return ErrorResult(code="unavailable")
+        with span("mcp", "call", tool=name) as step:
+            try:
+                reply = await self.session.call_tool(name, args.model_dump(mode="json"), meta=meta)
+                if reply.isError:
+                    result = ErrorResult(code="bad_response")
+                else:
+                    result = OUTPUT_CONTRACTS[name].validate_json(
+                        json.dumps(reply.structuredContent)
+                    )
+            except ValidationError:
+                result = ErrorResult(code="bad_response")
+            except TimeoutError:
+                result = ErrorResult(code="timeout")
+            except Exception:
+                result = ErrorResult(code="unavailable")
+            step.status = result.code if isinstance(result, ErrorResult) else result.status
+            return result
 
     async def resource(self, uri: str, allowed: set[str]):
-        if uri not in allowed:
+        if uri not in allowed or uri not in RESOURCE_CONTRACTS:
             return ErrorResult(code="forbidden")
         if self.session is None or uri not in self.resources:
             return ErrorResult(code="unavailable")
-        try:
-            response = await self.session.read_resource(AnyUrl(uri))
-            contents = response.contents
-            if len(contents) != 1 or not isinstance(contents[0], TextResourceContents):
-                return ErrorResult(code="bad_response")
-            if uri == WEEK:
-                return WeekResult.model_validate_json(contents[0].text)
-            return ErrorResult(code="forbidden")
-        except ValidationError:
-            return ErrorResult(code="bad_response")
-        except TimeoutError:
-            return ErrorResult(code="timeout")
-        except Exception:
-            return ErrorResult(code="unavailable")
+        with span("mcp", "read", tool=uri) as step:
+            try:
+                contents = (await self.session.read_resource(AnyUrl(uri))).contents
+                if len(contents) != 1 or not isinstance(contents[0], TextResourceContents):
+                    result = ErrorResult(code="bad_response")
+                else:
+                    result = RESOURCE_CONTRACTS[uri].model_validate_json(contents[0].text)
+            except ValidationError:
+                result = ErrorResult(code="bad_response")
+            except TimeoutError:
+                result = ErrorResult(code="timeout")
+            except Exception:
+                result = ErrorResult(code="unavailable")
+            step.status = result.code if isinstance(result, ErrorResult) else "ok"
+            return result
 
 
 @asynccontextmanager

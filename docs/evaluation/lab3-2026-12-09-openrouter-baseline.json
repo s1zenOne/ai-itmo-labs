@@ -1,0 +1,331 @@
+{
+  "date": "2026-12-09T00:50:52.236086+03:00",
+  "model": "meta/muse-ember-1.1:free",
+  "temperature": 0.3,
+  "max_tokens": 2048,
+  "context": {
+    "now": "2026-10-12T09:00:00+03:00",
+    "timezone": "Europe/Moscow",
+    "city": "Санкт-Петербург, Россия"
+  },
+  "refined": false,
+  "correct": 15,
+  "total": 15,
+  "rows": [
+    {
+      "id": "schedule_1",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.99,
+      "action": "get_schedule",
+      "status": "success",
+      "tools": [
+        "get_schedule"
+      ],
+      "correct": true,
+      "routing_ms": 1321,
+      "duration_ms": 6040,
+      "input_tokens": 1042,
+      "output_tokens": 1769,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_2",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.99,
+      "action": "add_reminder",
+      "status": "pending",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 1526,
+      "duration_ms": 3246,
+      "input_tokens": 921,
+      "output_tokens": 1369,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_3",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.99,
+      "action": "get_schedule",
+      "status": "success",
+      "tools": [
+        "get_schedule"
+      ],
+      "correct": true,
+      "routing_ms": 1461,
+      "duration_ms": 4575,
+      "input_tokens": 1037,
+      "output_tokens": 1868,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_4",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.98,
+      "action": "week",
+      "status": "success",
+      "tools": [
+        "schedule://current-week"
+      ],
+      "correct": true,
+      "routing_ms": 1455,
+      "duration_ms": 4735,
+      "input_tokens": 1292,
+      "output_tokens": 2006,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_1",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.95,
+      "action": "search_materials",
+      "status": "success",
+      "tools": [
+        "materials://catalog",
+        "search_materials"
+      ],
+      "correct": true,
+      "routing_ms": 2147,
+      "duration_ms": 4983,
+      "input_tokens": 439,
+      "output_tokens": 1574,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_2",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.95,
+      "action": "search_materials",
+      "status": "success",
+      "tools": [
+        "materials://catalog",
+        "search_materials"
+      ],
+      "correct": true,
+      "routing_ms": 1493,
+      "duration_ms": 5372,
+      "input_tokens": 441,
+      "output_tokens": 1827,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_3",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.9,
+      "action": "search_materials",
+      "status": "success",
+      "tools": [
+        "materials://catalog",
+        "search_materials"
+      ],
+      "correct": true,
+      "routing_ms": 1856,
+      "duration_ms": 4850,
+      "input_tokens": 447,
+      "output_tokens": 1885,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_4",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.97,
+      "action": "search_materials",
+      "status": "success",
+      "tools": [
+        "materials://catalog",
+        "search_materials"
+      ],
+      "correct": true,
+      "routing_ms": 1552,
+      "duration_ms": 5460,
+      "input_tokens": 457,
+      "output_tokens": 2253,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_1",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.97,
+      "action": "get_weather",
+      "status": "success",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 1365,
+      "duration_ms": 6121,
+      "input_tokens": 1038,
+      "output_tokens": 2320,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_2",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.99,
+      "action": "get_weather",
+      "status": "success",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 1845,
+      "duration_ms": 5851,
+      "input_tokens": 1032,
+      "output_tokens": 2184,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_3",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.98,
+      "action": "get_weather",
+      "status": "success",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 1711,
+      "duration_ms": 6776,
+      "input_tokens": 1029,
+      "output_tokens": 2504,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "lifestyle_4",
+      "expected_target": "lifestyle",
+      "proposed_target": "lifestyle",
+      "observed_target": "lifestyle",
+      "confidence": 0.99,
+      "action": "get_weather",
+      "status": "success",
+      "tools": [
+        "get_weather"
+      ],
+      "correct": true,
+      "routing_ms": 1270,
+      "duration_ms": 8519,
+      "input_tokens": 849,
+      "output_tokens": 1370,
+      "model_statuses": [
+        "ok",
+        "ok",
+        "empty"
+      ]
+    },
+    {
+      "id": "clarify_1",
+      "expected_target": "clarify",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.95,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 1547,
+      "duration_ms": 1550,
+      "input_tokens": 198,
+      "output_tokens": 575,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "clarify_2",
+      "expected_target": "clarify",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.9,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 1673,
+      "duration_ms": 1677,
+      "input_tokens": 195,
+      "output_tokens": 654,
+      "model_statuses": [
+        "ok"
+      ]
+    },
+    {
+      "id": "clarify_3",
+      "expected_target": "clarify",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.85,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 1469,
+      "duration_ms": 1471,
+      "input_tokens": 197,
+      "output_tokens": 580,
+      "model_statuses": [
+        "ok"
+      ]
+    }
+  ]
+}

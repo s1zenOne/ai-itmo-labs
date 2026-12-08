@@ -7,6 +7,7 @@ from uuid import uuid4
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from app.config import Settings
+from app.traces import span
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,19 @@ class Model:
 
     async def complete(
         self, messages: list[Message], temperature: float, *, json_output: bool = False
+    ) -> Completion:
+        with span("llm", "completion", model=self.settings.llm_model) as trace:
+            try:
+                result = await self._request(messages, temperature, json_output)
+            except ModelError as exc:
+                trace.status = exc.code
+                raise
+            trace.input_tokens = result.prompt_tokens
+            trace.output_tokens = result.completion_tokens
+            return result
+
+    async def _request(
+        self, messages: list[Message], temperature: float, json_output: bool
     ) -> Completion:
         settings = self.settings
         payload = {

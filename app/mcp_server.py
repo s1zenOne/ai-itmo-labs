@@ -19,8 +19,17 @@ from app.data_sources import (
     current_weather,
     current_week,
     load_schedule,
+    schedule_for,
 )
 from app.db import create_pool
+from app.materials import (
+    CATALOG,
+    MATERIAL_OUTPUT,
+    SearchArgs,
+    load_materials,
+    material_catalog,
+    search_materials,
+)
 from app.reminders import ReminderStore, signature
 from app.tool_contracts import DESCRIPTIONS, INPUTS, OUTPUTS, WEEK, ErrorResult, ReminderArgs
 
@@ -28,17 +37,23 @@ from app.tool_contracts import DESCRIPTIONS, INPUTS, OUTPUTS, WEEK, ErrorResult,
 def create_server(session: ClientSession, store: ReminderStore, settings: Settings, key: str):
     server = Server("itmo-student")
     path = Path(settings.schedule_source) if settings.schedule_source else SAMPLE_SCHEDULE
+    inputs = {**INPUTS, "search_materials": SearchArgs}
+    outputs = {**OUTPUTS, "search_materials": MATERIAL_OUTPUT}
+    descriptions = {
+        **DESCRIPTIONS,
+        "search_materials": "Поиск обезличенного учебного материала по теме.",
+    }
 
     @server.list_tools()
     async def tools():
         return [
             types.Tool(
                 name=name,
-                description=DESCRIPTIONS[name],
+                description=descriptions[name],
                 inputSchema=contract.model_json_schema(),
-                outputSchema=OUTPUTS[name].json_schema(),
+                outputSchema=outputs[name].json_schema(),
             )
-            for name, contract in INPUTS.items()
+            for name, contract in inputs.items()
         ]
 
     @server.list_resources()
@@ -48,11 +63,15 @@ def create_server(session: ClientSession, store: ReminderStore, settings: Settin
                 uri=WEEK,
                 name="Расписание текущей недели",
                 mimeType="application/json",
-            )
+            ),
+            types.Resource(uri=CATALOG, name="Учебные материалы", mimeType="application/json"),
         ]
 
     @server.read_resource()
     async def read_resource(uri):
+        if str(uri) == CATALOG:
+            catalog = material_catalog(await load_materials())
+            return [ReadResourceContents(catalog.model_dump_json(), "application/json")]
         if str(uri) != WEEK:
             raise ValueError("unknown_resource")
         schedule = await load_schedule(path)
@@ -61,7 +80,7 @@ def create_server(session: ClientSession, store: ReminderStore, settings: Settin
 
     @server.call_tool(validate_input=False)
     async def call_tool(name, arguments):
-        schema = INPUTS.get(name)
+        schema = inputs.get(name)
         try:
             if schema is None:
                 return ErrorResult(code="forbidden").model_dump(mode="json")
@@ -69,11 +88,11 @@ def create_server(session: ClientSession, store: ReminderStore, settings: Settin
             if name == "get_weather":
                 result = await current_weather(session, args.city)
             elif name == "get_schedule":
-                from app.data_sources import schedule_for
-
                 result = schedule_for(
                     await load_schedule(path), args.date, settings.schedule_timezone
                 )
+            elif name == "search_materials":
+                result = search_materials(await load_materials(), args)
             else:
                 meta = server.request_context.meta
                 result = await trusted_reminder(
@@ -86,6 +105,8 @@ def create_server(session: ClientSession, store: ReminderStore, settings: Settin
             result = ErrorResult(code="invalid_arguments")
         except SourceError as exc:
             result = ErrorResult(code=exc.code)
+        except OSError:
+            result = ErrorResult(code="unavailable")
         return result.model_dump(mode="json")
 
     return server

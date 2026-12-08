@@ -164,8 +164,16 @@ class ToolConversation(Conversation):
         turn,
         timezone,
         now,
+        *,
+        allowed_tools=None,
+        allowed_resources=None,
+        source_bound=False,
     ):
         action = route.action
+        allowed_tools = set(INPUTS) if allowed_tools is None else allowed_tools
+        allowed_resources = {WEEK} if allowed_resources is None else allowed_resources
+        if action in INPUTS and action not in allowed_tools:
+            return Reply("Для этого действия нет разрешения."), "clarify", "forbidden"
         if route.reminder and route.reminder.issue and action in {"clarify", "add_reminder"}:
             await self.reminders.save_draft(user_id, route.reminder, now)
             note = CLARIFICATIONS.get(route.reminder.issue, CLARIFICATIONS["ambiguous"])
@@ -180,15 +188,25 @@ class ToolConversation(Conversation):
             if action not in self.tools.tools:
                 return Reply(TOOLS_UNAVAILABLE), action, "unavailable"
             consent = await self.reminders.prepare(
-                user_id, message_id, route.accepted, timezone, "schedule", now
+                user_id,
+                message_id,
+                route.accepted,
+                timezone,
+                "schedule",
+                now,
+                source_turn_id=turn.id if source_bound else None,
             )
             if consent is None:
                 return Reply("Проверьте часовой пояс и будущее время."), action, "invalid_arguments"
             return card(consent, now), action, "pending"
         if action == "week":
-            result = await self.tools.resource(WEEK, {WEEK})
+            result = await self.tools.resource(WEEK, allowed_resources)
         else:
-            result = await self.tools.call(action, route.accepted, {"get_schedule", "get_weather"})
+            result = await self.tools.call(
+                action,
+                route.accepted,
+                allowed_tools & {"get_schedule", "get_weather"},
+            )
         reply = await self.read_reply(action, result, text, turn)
         status = result.code if isinstance(result, ErrorResult) else getattr(result, "status", "ok")
         return reply, action, status

@@ -107,6 +107,8 @@ class ReminderStore:
         timezone: str,
         route: str,
         now: datetime,
+        *,
+        source_turn_id: int | None = None,
     ) -> Consent | None:
         async with self.pool.acquire() as connection, connection.transaction():
             current_zone = await connection.fetchval(
@@ -121,6 +123,12 @@ class ReminderStore:
                 return Consent.from_row(existing)
             if current_zone != timezone or datetime.fromisoformat(args.remind_at) <= now:
                 return None
+            if source_turn_id is not None and not await connection.fetchval(
+                "SELECT 1 FROM dialog_turns WHERE id = $1 AND user_id = $2",
+                source_turn_id,
+                user_id,
+            ):
+                return None
             await connection.execute(
                 """UPDATE confirmations SET status = 'cancelled'
                    WHERE user_id = $1 AND status = 'pending'""",
@@ -130,8 +138,9 @@ class ReminderStore:
             return Consent.from_row(
                 await connection.fetchrow(
                     """INSERT INTO confirmations
-                   (id, user_id, message_id, task, remind_at, timezone, route, expires_at)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *""",
+                   (id, user_id, message_id, task, remind_at, timezone, route, expires_at,
+                    source_turn_id)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *""",
                     uuid4(),
                     user_id,
                     message_id,
@@ -140,6 +149,7 @@ class ReminderStore:
                     timezone,
                     route,
                     now + timedelta(minutes=5),
+                    source_turn_id,
                 )
             )
 

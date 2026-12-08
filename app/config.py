@@ -36,6 +36,7 @@ class Settings:
     schedule_source: str = ""
     schedule_timezone: str = "Europe/Moscow"
     mcp_timeout: int = 20
+    notification_interval: int = 5
 
     def validate_llm(self) -> None:
         if not self.llm_model.strip():
@@ -144,4 +145,5 @@ class Settings:
             schedule_source=value("SCHEDULE_SOURCE"),
             schedule_timezone=schedule_timezone,
             mcp_timeout=integer("MCP_TIMEOUT", "20", 1, 120),
+            notification_interval=integer("NOTIFICATION_INTERVAL", "5", 1, 60),
         )

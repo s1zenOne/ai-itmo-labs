@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-09T00:51:16.401300+03:00",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "temperature": 0.3,
+  "max_tokens": 512,
+  "context": {
+    "now": "2026-10-12T09:00:00+03:00",
+    "timezone": "Europe/Moscow",
+    "city": "Санкт-Петербург, Россия"
+  },
+  "refined": true,
+  "correct": 8,
+  "total": 8,
+  "rows": [
+    {
+      "id": "schedule_1",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.9,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 552,
+      "duration_ms": 1548,
+      "input_tokens": 1267,
+      "output_tokens": 53,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_2",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.9,
+      "action": "add_reminder",
+      "status": "pending",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 228,
+      "duration_ms": 889,
+      "input_tokens": 1295,
+      "output_tokens": 67,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "schedule_3",
+      "expected_target": "schedule",
+      "proposed_target": "schedule",
+      "observed_target": "schedule",
+      "confidence": 0.9,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 218,
+      "duration_ms": 694,
+      "input_tokens": 1267,
+      "output_tokens": 53,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_1",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.9,
+      "action": "search_materials",
+      "status": "success",
+      "tools": [
+        "materials://catalog",
+        "search_materials"
+      ],
+      "correct": true,
+      "routing_ms": 231,
+      "duration_ms": 629,
+      "input_tokens": 648,
+      "output_tokens": 24,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_2",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.9,
+      "action": "search_materials",
+      "status": "failed",
+      "tools": [
+        "materials://catalog"
+      ],
+      "correct": true,
+      "routing_ms": 225,
+      "duration_ms": 813,
+      "input_tokens": 656,
+      "output_tokens": 54,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_3",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.9,
+      "action": "search_materials",
+      "status": "failed",
+      "tools": [
+        "materials://catalog"
+      ],
+      "correct": true,
+      "routing_ms": 244,
+      "duration_ms": 534,
+      "input_tokens": 664,
+      "output_tokens": 31,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "knowledge_4",
+      "expected_target": "knowledge",
+      "proposed_target": "knowledge",
+      "observed_target": "knowledge",
+      "confidence": 0.9,
+      "action": "search_materials",
+      "status": "failed",
+      "tools": [
+        "materials://catalog"
+      ],
+      "correct": true,
+      "routing_ms": 245,
+      "duration_ms": 1738,
+      "input_tokens": 668,
+      "output_tokens": 127,
+      "model_statuses": [
+        "ok",
+        "ok"
+      ]
+    },
+    {
+      "id": "clarify_3",
+      "expected_target": "clarify",
+      "proposed_target": "clarify",
+      "observed_target": "clarify",
+      "confidence": 0.9,
+      "action": "clarify",
+      "status": "needs_clarification",
+      "tools": [],
+      "correct": true,
+      "routing_ms": 250,
+      "duration_ms": 253,
+      "input_tokens": 364,
+      "output_tokens": 18,
+      "model_statuses": [
+        "ok"
+      ]
+    }
+  ]
+}
