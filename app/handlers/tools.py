@@ -70,7 +70,7 @@ def tools_router(help_text: str = TOOLS_HELP) -> Router:
             await conversation.last_decision(message.from_user.id), parse_mode=None
         )
 
-    @router.callback_query(F.data.regexp(r"^(yes|no):"))
+    @router.callback_query(F.data.startswith("yes:") | F.data.startswith("no:"))
     async def confirm(callback: CallbackQuery, conversation: ToolConversation):
         message = callback.message
         if not isinstance(message, Message) or message.chat.type != "private":

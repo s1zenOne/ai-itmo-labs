@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
+from pydantic import ValidationError
 
 from app.config import Settings
 from app.db import migrate
@@ -12,7 +13,7 @@ from app.mcp_client import ToolSession
 from app.reminder_time import ParsedReminder, parse_reminder, zone
 from app.reminders import ReminderStore
 from app.routing import decide
-from app.tool_contracts import ReminderArgs
+from app.tool_contracts import Lesson, ReminderArgs, ScheduleArgs
 from app.tool_dialog import card
 
 NOW = datetime.fromisoformat("2026-10-12T09:00:00+03:00")
@@ -29,6 +30,8 @@ SETTINGS = Settings(bot_token="fake", postgres_password="fake")
         ("через 3 минуты", "2026-10-12T09:03:00+03:00"),
         ("через неделю в 10:00", "2026-10-19T10:00:00+03:00"),
         ("через два часа", "2026-10-12T11:00:00+03:00"),
+        ("15 октября в 09:00", "2026-10-15T09:00:00+03:00"),
+        ("2026-10-15 в 09:00", "2026-10-15T09:00:00+03:00"),
     ],
 )
 def test_relative_time_and_complete_task(phrase, expected):
@@ -52,6 +55,60 @@ def test_followup_retains_complete_task_and_rejects_bad_time():
     assert parse_reminder("Напомни 25 октября в 02:30 встать", NOW, berlin).issue == "dst"
     with pytest.raises(ValueError, match="timezone"):
         zone("Moscow/Unknown")
+
+
+def test_reminder_tokens_keep_task_and_require_one_unambiguous_time():
+    parsed = parse_reminder("Напомни: завтра в 17:00, отправить отчёт Анне.", NOW, ZONE)
+    assert parsed == ParsedReminder(
+        "отправить отчёт Анне", datetime.fromisoformat("2026-10-13T17:00:00+03:00")
+    )
+    assert parse_reminder("Не напомни завтра в 17:00 про отчёт.", NOW, ZONE) is None
+    for query in (
+        "Напомни завтра в 17:00 или в 18:00 проверить отчёт.",
+        "Напомни 31 февраля в 18:00 проверить отчёт.",
+        "Напомни завтра в 5 вечера проверить отчёт.",
+    ):
+        parsed = parse_reminder(query, NOW, ZONE)
+        assert parsed.issue == "ambiguous"
+        assert parsed.remind_at is None
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Покажи пары в ближайшее воскресенье.", "2026-10-18"),
+        ("Покажи пары сегодня или завтра.", None),
+    ],
+)
+async def test_schedule_date_is_grounded_in_calendar_words(query, expected):
+    model = AsyncMock()
+    model.complete.return_value = Completion(
+        '{"action":"get_schedule","arguments":{"date":"2026-10-20"}}', "mock", 50, 25
+    )
+    decision = await decide(model, SETTINGS, query, NOW, ZONE.key, {}, [], 0.3)
+    if expected is None:
+        assert decision.action == "clarify"
+        assert decision.accepted is None
+    else:
+        assert decision.action == "get_schedule"
+        assert decision.accepted == ScheduleArgs(date=expected)
+
+
+def test_date_and_clock_contracts_keep_iso_formats_without_patterns():
+    assert ReminderArgs(text="задача", remind_at="2026-10-13T17:00Z").remind_at.endswith("Z")
+    assert ReminderArgs(
+        text="задача", remind_at="2026-10-13T17:00:05.123456+03:00"
+    ).remind_at.endswith("+03:00")
+    for value in ("2026-10-13 17:00+03:00", "2026-10-13T17:00", "2026-10-13T17:00+03:99"):
+        with pytest.raises(ValidationError):
+            ReminderArgs(text="задача", remind_at=value)
+    with pytest.raises(ValidationError):
+        ScheduleArgs(date="20261013")
+    for value in ("8:00", "08:00:00", "24:00"):
+        with pytest.raises(ValidationError):
+            Lesson(start=value, end="09:00", title="Занятие", location="А")
+    assert "pattern" not in ReminderArgs.model_json_schema()["properties"]["remind_at"]
+    assert ScheduleArgs.model_json_schema()["properties"]["date"]["format"] == "date"
 
 
 async def test_proposal_cannot_remove_recipient_or_change_time():

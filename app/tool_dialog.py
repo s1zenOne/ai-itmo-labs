@@ -10,7 +10,7 @@ from app.mcp_client import ToolSession
 from app.prompts import PROMPTS
 from app.reminder_time import zone
 from app.reminders import Consent, ReminderStore
-from app.routing import UNAVAILABLE_REQUEST, Routing, decide, tool_error
+from app.routing import Routing, decide, requests_tool, tool_error
 from app.tool_contracts import (
     INPUTS,
     WEEK,
@@ -135,7 +135,7 @@ class ToolConversation(Conversation):
     async def process(self, user_id, text, message_id, turn):
         if turn.preferences.mode != "study":
             return await self.ordinary(text, turn)
-        if not self.tools.tools and UNAVAILABLE_REQUEST.search(text):
+        if not self.tools.tools and requests_tool(text):
             return Reply(TOOLS_UNAVAILABLE), "tool", "unavailable"
         if not self.tools.tools:
             return await self.ordinary(text, turn)
