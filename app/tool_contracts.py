@@ -109,6 +109,10 @@ class Place(Contract):
         )
 
 
+class WeatherAtArgs(Contract):
+    place: Place
+
+
 class AmbiguousPlace(Contract):
     status: Literal["ambiguous"] = "ambiguous"
     places: list[Place]
@@ -158,6 +162,7 @@ OUTPUTS = {
     "get_schedule": TypeAdapter(ScheduleResult | ErrorResult),
     "add_reminder": TypeAdapter(ReminderResult | ErrorResult),
 }
+WEATHER_AT_OUTPUT = TypeAdapter(WeatherResult | ErrorResult)
 DESCRIPTIONS = {
     "get_weather": "Текущая погода. Аргумент city включает регион или страну, если они названы.",
     "get_schedule": "Занятия на конкретный календарный день. Аргумент date — YYYY-MM-DD.",

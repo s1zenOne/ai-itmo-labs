@@ -48,7 +48,7 @@ async def test_real_mcp_independent_client_and_authorized_confirmation():
             await independent.initialize()
             tools = (await independent.list_tools()).tools
             names = {tool.name for tool in tools}
-            assert {"get_weather", "get_schedule", "add_reminder"} <= names
+            assert {"get_weather", "get_weather_at", "get_schedule", "add_reminder"} <= names
             assert all(tool.inputSchema and tool.outputSchema for tool in tools)
             resources = (await independent.list_resources()).resources
             assert WEEK in {str(resource.uri) for resource in resources}
@@ -56,6 +56,19 @@ async def test_real_mcp_independent_client_and_authorized_confirmation():
             assert len(json.loads(week.contents[0].text)["days"]) == 7
             date = await independent.call_tool("get_schedule", {"date": "2026-10-12"})
             assert date.structuredContent["lessons"][0]["title"] == "Введение в Python"
+            invalid = await independent.call_tool(
+                "get_weather_at",
+                {
+                    "place": {
+                        "name": "Москва",
+                        "region": "Москва",
+                        "country": "Россия",
+                        "latitude": 91,
+                        "longitude": 37.61781,
+                    }
+                },
+            )
+            assert invalid.structuredContent == {"status": "error", "code": "invalid_arguments"}
             denied = await independent.call_tool("add_reminder", args.model_dump())
             assert denied.structuredContent == {"status": "error", "code": "forbidden"}
             assert (

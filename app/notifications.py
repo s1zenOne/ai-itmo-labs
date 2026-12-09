@@ -17,14 +17,14 @@ from app.dialog import ensure_student
 from app.handlers.assistant import chunks
 from app.materials import CATALOG, Catalog, MaterialsResult, SearchArgs
 from app.reminder_time import zone
-from app.tool_contracts import Place, ScheduleArgs, WeatherArgs, WeatherResult
+from app.tool_contracts import Place, ScheduleArgs, WeatherAtArgs, WeatherResult
 from app.tool_dialog import render
 from app.traces import Trace, TraceStore, record_trace, span
 
 logger = logging.getLogger(__name__)
 
 LEASE = timedelta(seconds=90)
-BRIEFING_OPERATIONS = {"get_schedule", "get_weather", "search_materials"}
+BRIEFING_OPERATIONS = {"get_schedule", "get_weather_at", "search_materials"}
 
 
 @dataclass(frozen=True)
@@ -288,8 +288,8 @@ class Briefing:
                 BRIEFING_OPERATIONS,
             ),
             self.tools.call(
-                "get_weather",
-                WeatherArgs(city=delivery.city.label[:100]),
+                "get_weather_at",
+                WeatherAtArgs(place=delivery.city),
                 BRIEFING_OPERATIONS,
             ),
             self.store.today_reminders(job.user_id, job.local_date, job.timezone),
@@ -297,9 +297,13 @@ class Briefing:
         )
         local = now.astimezone(zone(job.timezone))
         schedule_line = f"Занятия: {render(schedule)}"
-        weather_line = f"Погода: {render(weather)}"
         if isinstance(weather, WeatherResult):
-            weather_line = f"Погода: {weather.temperature_c:g} °C, ветер {weather.wind_kmh:g} км/ч."
+            weather_line = (
+                f"Погода: {weather.place.label} · {weather.temperature_c:g} °C, "
+                f"ветер {weather.wind_kmh:g} км/ч."
+            )
+        else:
+            weather_line = f"Погода: {render(weather)}"
         reminder_lines = [
             f"{row['remind_at'].astimezone(zone(job.timezone)):%H:%M} · {row['task']}"
             for row in reminders[:4]

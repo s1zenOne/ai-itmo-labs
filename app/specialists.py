@@ -9,7 +9,7 @@ from app.dialog import context
 from app.llm import ModelError
 from app.materials import CATALOG, Catalog, MaterialsResult, SearchArgs
 from app.prompts import PROMPTS
-from app.reminder_time import ABSOLUTE, RELATIVE, parse_reminder, zone
+from app.reminder_time import has_reminder_time, parse_reminder, zone
 from app.routing import Routing, decide, tool_error
 from app.tool_contracts import WEEK, Contract, ErrorResult, ReminderArgs, WeatherArgs
 from app.tool_dialog import CALL_EXPIRED, Reply, ToolConversation, render
@@ -211,7 +211,7 @@ class SpecializedConversation(ToolConversation):
             target = selected.target
             if selected.confidence < 0.55 and target != "dialog":
                 target = "clarify"
-            followup = draft and (ABSOLUTE.search(request.text) or RELATIVE.search(request.text))
+            followup = draft and has_reminder_time(request.text)
             if followup and target == "clarify" and selected.reason != "forbidden":
                 target = "schedule"
             step.status, step.confidence = target, selected.confidence

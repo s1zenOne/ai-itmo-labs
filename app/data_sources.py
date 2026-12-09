@@ -88,11 +88,20 @@ async def geocode(session: ClientSession, query: str) -> Place | AmbiguousPlace:
     return next(iter(unique.values()))
 
 
-async def current_weather(session: ClientSession, city: str):
+async def current_weather(
+    session: ClientSession, city: str
+) -> WeatherResult | AmbiguousPlace | ErrorResult:
     try:
         place = await geocode(session, city)
-        if isinstance(place, AmbiguousPlace):
-            return place
+    except SourceError as exc:
+        return ErrorResult(code=exc.code)
+    if isinstance(place, AmbiguousPlace):
+        return place
+    return await weather_at_place(session, place)
+
+
+async def weather_at_place(session: ClientSession, place: Place) -> WeatherResult | ErrorResult:
+    try:
         result = await json_get(
             session,
             FORECAST,

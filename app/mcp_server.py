@@ -20,6 +20,7 @@ from app.data_sources import (
     current_week,
     load_schedule,
     schedule_for,
+    weather_at_place,
 )
 from app.db import create_pool
 from app.materials import (
@@ -31,16 +32,26 @@ from app.materials import (
     search_materials,
 )
 from app.reminders import ReminderStore, signature
-from app.tool_contracts import DESCRIPTIONS, INPUTS, OUTPUTS, WEEK, ErrorResult, ReminderArgs
+from app.tool_contracts import (
+    DESCRIPTIONS,
+    INPUTS,
+    OUTPUTS,
+    WEATHER_AT_OUTPUT,
+    WEEK,
+    ErrorResult,
+    ReminderArgs,
+    WeatherAtArgs,
+)
 
 
 def create_server(session: ClientSession, store: ReminderStore, settings: Settings, key: str):
     server = Server("itmo-student")
     path = Path(settings.schedule_source) if settings.schedule_source else SAMPLE_SCHEDULE
-    inputs = {**INPUTS, "search_materials": SearchArgs}
-    outputs = {**OUTPUTS, "search_materials": MATERIAL_OUTPUT}
+    inputs = {**INPUTS, "get_weather_at": WeatherAtArgs, "search_materials": SearchArgs}
+    outputs = {**OUTPUTS, "get_weather_at": WEATHER_AT_OUTPUT, "search_materials": MATERIAL_OUTPUT}
     descriptions = {
         **DESCRIPTIONS,
+        "get_weather_at": "Текущая погода по координатам подтверждённого города.",
         "search_materials": "Поиск обезличенного учебного материала по теме.",
     }
 
@@ -87,6 +98,8 @@ def create_server(session: ClientSession, store: ReminderStore, settings: Settin
             args = schema.model_validate(arguments)
             if name == "get_weather":
                 result = await current_weather(session, args.city)
+            elif name == "get_weather_at":
+                result = await weather_at_place(session, args.place)
             elif name == "get_schedule":
                 result = schedule_for(
                     await load_schedule(path), args.date, settings.schedule_timezone

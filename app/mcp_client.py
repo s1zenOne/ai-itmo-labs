@@ -15,10 +15,14 @@ from pydantic import AnyUrl, ValidationError
 from app.config import Settings
 from app.materials import CATALOG, MATERIAL_OUTPUT, Catalog
 from app.reminders import Consent, signature
-from app.tool_contracts import OUTPUTS, WEEK, ErrorResult, WeekResult
+from app.tool_contracts import OUTPUTS, WEATHER_AT_OUTPUT, WEEK, ErrorResult, WeekResult
 from app.traces import span
 
-OUTPUT_CONTRACTS = {**OUTPUTS, "search_materials": MATERIAL_OUTPUT}
+OUTPUT_CONTRACTS = {
+    **OUTPUTS,
+    "get_weather_at": WEATHER_AT_OUTPUT,
+    "search_materials": MATERIAL_OUTPUT,
+}
 RESOURCE_CONTRACTS = {WEEK: WeekResult, CATALOG: Catalog}
 
 logger = logging.getLogger(__name__)

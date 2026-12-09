@@ -9,7 +9,14 @@ from aiogram.methods import SendMessage
 from app.db import migrate
 from app.notifications import Briefing, NotificationStore, NotificationWorker
 from app.reminders import ReminderStore
-from app.tool_contracts import ErrorResult, Place, ReminderArgs, ScheduleResult
+from app.tool_contracts import (
+    ErrorResult,
+    Place,
+    ReminderArgs,
+    ScheduleResult,
+    WeatherAtArgs,
+    WeatherResult,
+)
 
 NOW = datetime.fromisoformat("2026-12-09T08:03:00+03:00")
 ZONE = "Europe/Moscow"
@@ -232,6 +239,54 @@ async def test_slow_telegram_does_not_lock_settings(deliveries, pg_pool):
         await deliveries.set_briefing(11, False)
     finish.set()
     await task
+    assert await pg_pool.fetchval("SELECT status FROM notifications") == "sent"
+
+
+async def test_briefing_uses_confirmed_moscow_and_keeps_delivery_timezone(deliveries, pg_pool):
+    now = datetime.fromisoformat("2026-12-09T08:37:36-08:00")
+    delivery_zone = "America/Los_Angeles"
+    await ReminderStore(pg_pool).set_timezone(11, delivery_zone)
+    moscow = Place(
+        name="Москва",
+        country="Россия",
+        region="Москва",
+        latitude=55.75204,
+        longitude=37.61781,
+    )
+    other = moscow.model_copy(
+        update={"region": "Тверская Область", "latitude": 56.91775, "longitude": 32.16579}
+    )
+    _, choice = await deliveries.city_options(11, [other, moscow], now)
+    assert await deliveries.confirm_city(11, choice, now) == moscow
+    assert await deliveries.set_briefing(11, True)
+
+    async def load(name, args, allowed):
+        if name == "get_weather_at":
+            assert name in allowed
+            assert args == WeatherAtArgs(place=moscow)
+            return WeatherResult(
+                place=args.place,
+                temperature_c=-2,
+                weather_code=73,
+                wind_kmh=10.1,
+                observed_at="2026-12-09T19:30",
+                timezone=ZONE,
+            )
+        assert name == "get_schedule"
+        return ScheduleResult(date=args.date, timezone=ZONE, lessons=[])
+
+    tools, bot = AsyncMock(), AsyncMock()
+    tools.resource.return_value = ErrorResult(code="unavailable")
+    tools.call.side_effect = load
+    worker = NotificationWorker(deliveries, Briefing(deliveries, tools), bot, clock=Clock(now))
+    await worker.tick()
+    await worker.tick()
+
+    bot.send_message.assert_awaited_once()
+    _, text = bot.send_message.await_args.args
+    assert "Погода: Москва, Россия · -2 °C, ветер 10.1 км/ч." in text
+    assert "Какой город" not in text
+    assert "Подготовлено 09.12.2026 08:37:36 (America/Los_Angeles)." in text
     assert await pg_pool.fetchval("SELECT status FROM notifications") == "sent"
 
 

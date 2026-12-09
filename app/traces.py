@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 KNOWN_TOOLS = {
     "get_weather",
+    "get_weather_at",
     "get_schedule",
     "add_reminder",
     "search_materials",
