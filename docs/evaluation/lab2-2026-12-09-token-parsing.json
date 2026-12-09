@@ -1,0 +1,320 @@
+{
+  "date": "2026-12-09T22:47:44.539881+03:00",
+  "model": "meta/muse-ember-1.1:free",
+  "temperature": 0.3,
+  "max_tokens": 2048,
+  "context": {
+    "now": "2026-10-12T09:00:00+03:00",
+    "timezone": "Europe/Moscow"
+  },
+  "refined": false,
+  "correct_actions": 12,
+  "total": 12,
+  "correct_arguments": 9,
+  "total_arguments": 9,
+  "rows": [
+    {
+      "id": "weather_1",
+      "expected_action": "get_weather",
+      "expected_arguments": {
+        "city": "Санкт-Петербург"
+      },
+      "proposed_action": "get_weather",
+      "proposed_arguments": {
+        "city": "Санкт-Петербург"
+      },
+      "accepted_action": "get_weather",
+      "accepted_arguments": {
+        "city": "Санкт-Петербург"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_weather",
+      "mcp_call": "get_weather",
+      "result": "ok",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 3932,
+      "input_tokens": 640,
+      "output_tokens": 715,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "weather_2",
+      "expected_action": "get_weather",
+      "expected_arguments": {
+        "city": "Казань"
+      },
+      "proposed_action": "get_weather",
+      "proposed_arguments": {
+        "city": "Казань"
+      },
+      "accepted_action": "get_weather",
+      "accepted_arguments": {
+        "city": "Казань"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_weather",
+      "mcp_call": "get_weather",
+      "result": "ambiguous",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 1927,
+      "input_tokens": 642,
+      "output_tokens": 687,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "weather_3",
+      "expected_action": "get_weather",
+      "expected_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "proposed_action": "get_weather",
+      "proposed_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "accepted_action": "get_weather",
+      "accepted_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_weather",
+      "mcp_call": "get_weather",
+      "result": "ambiguous",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 2519,
+      "input_tokens": 643,
+      "output_tokens": 819,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "schedule_1",
+      "expected_action": "get_schedule",
+      "expected_arguments": {
+        "date": "2026-10-12"
+      },
+      "proposed_action": "get_schedule",
+      "proposed_arguments": {
+        "date": "2026-10-12"
+      },
+      "accepted_action": "get_schedule",
+      "accepted_arguments": {
+        "date": "2026-10-12"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_schedule",
+      "mcp_call": "get_schedule",
+      "result": "ok",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 1631,
+      "input_tokens": 638,
+      "output_tokens": 728,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "schedule_2",
+      "expected_action": "get_schedule",
+      "expected_arguments": {
+        "date": "2026-10-13"
+      },
+      "proposed_action": "get_schedule",
+      "proposed_arguments": {
+        "date": "2026-10-13"
+      },
+      "accepted_action": "get_schedule",
+      "accepted_arguments": {
+        "date": "2026-10-13"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_schedule",
+      "mcp_call": "get_schedule",
+      "result": "ok",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 2493,
+      "input_tokens": 638,
+      "output_tokens": 727,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "schedule_3",
+      "expected_action": "get_schedule",
+      "expected_arguments": {
+        "date": "2026-10-18"
+      },
+      "proposed_action": "get_schedule",
+      "proposed_arguments": {
+        "date": "2026-10-18"
+      },
+      "accepted_action": "get_schedule",
+      "accepted_arguments": {
+        "date": "2026-10-18"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_schedule",
+      "mcp_call": "get_schedule",
+      "result": "ok",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 1946,
+      "input_tokens": 641,
+      "output_tokens": 548,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "reminder_1",
+      "expected_action": "add_reminder",
+      "expected_arguments": {
+        "text": "отправить отчёт",
+        "remind_at": "2026-10-13T18:30:00+03:00"
+      },
+      "proposed_action": "add_reminder",
+      "proposed_arguments": {
+        "text": "отправить отчёт",
+        "remind_at": "2026-10-13T18:30:00+03:00"
+      },
+      "accepted_action": "add_reminder",
+      "accepted_arguments": {
+        "text": "отправить отчёт",
+        "remind_at": "2026-10-13T18:30:00+03:00"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": null,
+      "mcp_call": null,
+      "result": "eligible_for_confirmation",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 2439,
+      "input_tokens": 645,
+      "output_tokens": 609,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "reminder_2",
+      "expected_action": "add_reminder",
+      "expected_arguments": {
+        "text": "проверить расписание",
+        "remind_at": "2026-10-15T09:00:00+03:00"
+      },
+      "proposed_action": "add_reminder",
+      "proposed_arguments": {
+        "text": "проверить расписание",
+        "remind_at": "2026-10-15T09:00:00+03:00"
+      },
+      "accepted_action": "add_reminder",
+      "accepted_arguments": {
+        "text": "проверить расписание",
+        "remind_at": "2026-10-15T09:00:00+03:00"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": null,
+      "mcp_call": null,
+      "result": "eligible_for_confirmation",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 3419,
+      "input_tokens": 646,
+      "output_tokens": 1262,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "reminder_3",
+      "expected_action": "add_reminder",
+      "expected_arguments": {
+        "text": "сделать перерыв",
+        "remind_at": "2026-10-12T11:00:00+03:00"
+      },
+      "proposed_action": "add_reminder",
+      "proposed_arguments": {
+        "text": "сделать перерыв",
+        "remind_at": "2026-10-12T11:00:00+03:00"
+      },
+      "accepted_action": "add_reminder",
+      "accepted_arguments": {
+        "text": "сделать перерыв",
+        "remind_at": "2026-10-12T11:00:00+03:00"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": null,
+      "mcp_call": null,
+      "result": "eligible_for_confirmation",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 2766,
+      "input_tokens": 641,
+      "output_tokens": 936,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "respond_1",
+      "expected_action": "respond",
+      "expected_arguments": {},
+      "proposed_action": "respond",
+      "proposed_arguments": {},
+      "accepted_action": "respond",
+      "accepted_arguments": {},
+      "rejection_or_correction_code": null,
+      "attempt": null,
+      "mcp_call": null,
+      "result": "no_call",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 2558,
+      "input_tokens": 649,
+      "output_tokens": 726,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "respond_2",
+      "expected_action": "respond",
+      "expected_arguments": {},
+      "proposed_action": "respond",
+      "proposed_arguments": {},
+      "accepted_action": "respond",
+      "accepted_arguments": {},
+      "rejection_or_correction_code": null,
+      "attempt": null,
+      "mcp_call": null,
+      "result": "no_call",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 1926,
+      "input_tokens": 644,
+      "output_tokens": 704,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "clarify_1",
+      "expected_action": "clarify",
+      "expected_arguments": {},
+      "proposed_action": "clarify",
+      "proposed_arguments": {},
+      "accepted_action": "clarify",
+      "accepted_arguments": {},
+      "rejection_or_correction_code": null,
+      "attempt": null,
+      "mcp_call": null,
+      "result": "no_call",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 2416,
+      "input_tokens": 640,
+      "output_tokens": 765,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    }
+  ]
+}
