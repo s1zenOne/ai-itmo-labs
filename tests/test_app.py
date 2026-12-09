@@ -11,7 +11,7 @@ from aiogram.types import Chat, Message, PhotoSize, Update, User
 from app.config import ConfigError, Settings
 from app.handlers.echo import router
 from app.health import HealthState, health_result
-from app.logging_setup import SecretFilter
+from app.logging_setup import SecretFilter, redact_url_credentials
 from app.telegram import create_bot
 
 TOKEN = "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijk"
@@ -181,3 +181,11 @@ def test_log_filter_redacts_secrets_and_exception():
     # Assert
     assert all(secret not in rendered for secret in (TOKEN, "db-secret", "proxy-secret"))
     assert "ValueError" in rendered
+
+
+def test_masks_url_credentials_without_configured_secrets():
+    message = "https://alice:p%40ss@example.org/path socks5://bob:pass@proxy:1080"
+    clean_url = "https://example.org/path/with@sign"
+    assert redact_url_credentials(f"{message} {clean_url}") == (
+        f"https://[скрыто]@example.org/path socks5://[скрыто]@proxy:1080 {clean_url}"
+    )

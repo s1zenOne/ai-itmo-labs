@@ -1,5 +1,4 @@
 import json
-import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from time import monotonic
@@ -10,7 +9,7 @@ from pydantic import Field, ValidationError
 from app.config import Settings
 from app.dialog import context
 from app.llm import Completion, Model, ModelError
-from app.reminder_time import WEEKDAYS, ParsedReminder, calendar_date, parse_reminder, zone
+from app.reminder_time import ParsedReminder, parse_reminder, stated_schedule_date, words_in, zone
 from app.tool_contracts import INPUTS, Contract, ErrorResult, ReminderArgs, ScheduleArgs
 
 Action = Literal[
@@ -59,9 +58,14 @@ ROUTING_REFINEMENT = (
     "«Завтра» и названия дней недели вычисляй по календарной подсказке. "
     "Сохраняй страну из запроса после запятой."
 )
-UNAVAILABLE_REQUEST = re.compile(
-    r"погод|температур[аыу]|ветер|градус|зонт|расписани|\bпар[ыау]\b|напомн", re.I
-)
+TOOL_REQUEST_PREFIXES = ("погод", "температур", "ветер", "градус", "зонт", "расписани", "напомн")
+
+
+def requests_tool(source: str) -> bool:
+    return any(
+        word.text in {"пары", "пара", "пару"} or word.text.startswith(TOOL_REQUEST_PREFIXES)
+        for word in words_in(source)
+    )
 
 
 def calendar_hint(now: datetime) -> str:
@@ -148,22 +152,14 @@ async def decide(
                 route.issue = "grounded_correction"
             route.action, route.accepted = "add_reminder", actual
     if isinstance(route.accepted, ScheduleArgs):
-        # The model proposes the date. Resolve the common relative date words from trusted time.
-        for term, delta in (("послезавтра", 2), ("завтра", 1), ("сегодня", 0)):
-            if re.search(rf"\b{term}\b", source, re.I):
-                value = ScheduleArgs(date=(local.date() + timedelta(days=delta)).isoformat())
-                if route.accepted != value:
-                    route.accepted, route.issue = value, "grounded_correction"
-                break
-        match = re.search(
-            r"\bво?\s+(?:ближайш(?:ий|ую|ее)\s+)?(?:" + "|".join(WEEKDAYS) + r")\b",
-            source,
-            re.I,
-        )
-        if match:
-            value = ScheduleArgs(date=calendar_date(match[0], local.date()).isoformat())
-            if route.accepted != value:
-                route.accepted, route.issue = value, "grounded_correction"
+        try:
+            stated_date = stated_schedule_date(source, local.date())
+        except ValueError:
+            route.action, route.accepted, route.issue = "clarify", None, "invalid_arguments"
+        else:
+            if stated_date and route.accepted.date != stated_date.isoformat():
+                route.accepted = ScheduleArgs(date=stated_date.isoformat())
+                route.issue = "grounded_correction"
     return route
 
 
