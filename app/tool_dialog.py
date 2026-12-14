@@ -10,7 +10,7 @@ from app.mcp_client import ToolSession
 from app.prompts import PROMPTS
 from app.reminder_time import zone
 from app.reminders import Consent, ReminderStore
-from app.routing import Routing, decide, requests_tool, tool_error
+from app.routing import Routing, decide, tool_error
 from app.tool_contracts import (
     INPUTS,
     WEEK,
@@ -28,6 +28,8 @@ CLARIFICATIONS = {
     "past": "Это время уже прошло. Укажите будущее время.",
     "dst": "В этой зоне указанное время неоднозначно или отсутствует. Выберите другое время.",
     "ambiguous": "Уточните одну дату и точное время напоминания.",
+    "unverified": "Не удалось сверить напоминание. Повторите задачу целиком и укажите время.",
+    "intent": "Уточните, нужно ли создать напоминание, о чём и когда.",
 }
 CALL_EXPIRED = "Подтверждение отсутствует, истекло или уже отменено."
 TOOLS_UNAVAILABLE = "Инструмент сейчас недоступен. Попробуйте позже."
@@ -135,10 +137,6 @@ class ToolConversation(Conversation):
     async def process(self, user_id, text, message_id, turn):
         if turn.preferences.mode != "study":
             return await self.ordinary(text, turn)
-        if not self.tools.tools and requests_tool(text):
-            return Reply(TOOLS_UNAVAILABLE), "tool", "unavailable"
-        if not self.tools.tools:
-            return await self.ordinary(text, turn)
         now = self.clock()
         timezone = await self.reminders.timezone(user_id)
         draft = await self.reminders.draft(user_id, now)
@@ -153,6 +151,12 @@ class ToolConversation(Conversation):
             turn.preferences.temperature,
             draft=draft,
         )
+        if (
+            route.proposal
+            and route.proposal.action in INPUTS
+            and (route.proposal.action not in self.tools.tools)
+        ):
+            return Reply(TOOLS_UNAVAILABLE), route.proposal.action, "unavailable"
         return await self.execute_route(route, user_id, text, message_id, turn, timezone, now)
 
     async def execute_route(
@@ -167,7 +171,8 @@ class ToolConversation(Conversation):
     ):
         action = route.action
         if route.reminder and route.reminder.issue and action in {"clarify", "add_reminder"}:
-            await self.reminders.save_draft(user_id, route.reminder, now)
+            if route.reminder.issue not in {"intent", "unverified"}:
+                await self.reminders.save_draft(user_id, route.reminder, now)
             note = CLARIFICATIONS.get(route.reminder.issue, CLARIFICATIONS["ambiguous"])
             return Reply(note), "clarify", route.reminder.issue
         if action == "respond" and route.issue:
@@ -175,6 +180,10 @@ class ToolConversation(Conversation):
         if action == "respond":
             return await self.ordinary(text, turn)
         if action == "clarify":
+            if route.issue in ERRORS:
+                return Reply(ERRORS[route.issue]), action, route.issue
+            if route.issue in CLARIFICATIONS:
+                return Reply(CLARIFICATIONS[route.issue]), action, route.issue
             return Reply("Уточните город, дату или задачу и время."), action, route.issue or "ok"
         if action == "add_reminder":
             if action not in self.tools.tools:

@@ -82,6 +82,12 @@ async def run(settings, output, after):
                 "duration_ms": route.elapsed_ms,
                 "input_tokens": route.completion.prompt_tokens if route.completion else None,
                 "output_tokens": route.completion.completion_tokens if route.completion else None,
+                "check_input_tokens": route.verification.prompt_tokens
+                if route.verification
+                else None,
+                "check_output_tokens": route.verification.completion_tokens
+                if route.verification
+                else None,
                 "correct_action": proposed == expected,
                 "correct_arguments": accepted == args,
                 "correct": proposed == expected and accepted == args,

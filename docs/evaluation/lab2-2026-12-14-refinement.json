@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-14T21:55:48.909552+03:00",
+  "model": "meta/muse-ember-1.1:free",
+  "temperature": 0.3,
+  "max_tokens": 2048,
+  "context": {
+    "now": "2026-10-12T09:00:00+03:00",
+    "timezone": "Europe/Moscow"
+  },
+  "refined": true,
+  "correct_actions": 3,
+  "total": 3,
+  "correct_arguments": 3,
+  "total_arguments": 3,
+  "rows": [
+    {
+      "id": "weather_2",
+      "expected_action": "get_weather",
+      "expected_arguments": {
+        "city": "Казань"
+      },
+      "proposed_action": "get_weather",
+      "proposed_arguments": {
+        "city": "Казань"
+      },
+      "accepted_action": "get_weather",
+      "accepted_arguments": {
+        "city": "Казань"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_weather",
+      "mcp_call": "get_weather",
+      "result": "ambiguous",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 4750,
+      "input_tokens": 860,
+      "output_tokens": 547,
+      "check_input_tokens": null,
+      "check_output_tokens": null,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "weather_3",
+      "expected_action": "get_weather",
+      "expected_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "proposed_action": "get_weather",
+      "proposed_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "accepted_action": "get_weather",
+      "accepted_arguments": {
+        "city": "Тбилиси, Грузия"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": "get_weather",
+      "mcp_call": "get_weather",
+      "result": "ambiguous",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 3447,
+      "input_tokens": 861,
+      "output_tokens": 574,
+      "check_input_tokens": null,
+      "check_output_tokens": null,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    },
+    {
+      "id": "reminder_3",
+      "expected_action": "add_reminder",
+      "expected_arguments": {
+        "text": "сделать перерыв",
+        "remind_at": "2026-10-12T11:00:00+03:00"
+      },
+      "proposed_action": "add_reminder",
+      "proposed_arguments": {
+        "text": "сделать перерыв",
+        "remind_at": "2026-10-12T11:00:00+03:00"
+      },
+      "accepted_action": "add_reminder",
+      "accepted_arguments": {
+        "text": "сделать перерыв",
+        "remind_at": "2026-10-12T11:00:00+03:00"
+      },
+      "rejection_or_correction_code": null,
+      "attempt": null,
+      "mcp_call": null,
+      "result": "eligible_for_confirmation",
+      "model": "meta/muse-ember-1.1:free",
+      "duration_ms": 7651,
+      "input_tokens": 859,
+      "output_tokens": 708,
+      "check_input_tokens": 469,
+      "check_output_tokens": 977,
+      "correct_action": true,
+      "correct_arguments": true,
+      "correct": true
+    }
+  ]
+}

@@ -184,8 +184,8 @@ def test_log_filter_redacts_secrets_and_exception():
 
 
 def test_masks_url_credentials_without_configured_secrets():
-    message = "https://alice:p%40ss@example.org/path socks5://bob:pass@proxy:1080"
+    message = "HTTPS://alice:p%40ss@example.org/path socks5://bob:pass@proxy:1080"
     clean_url = "https://example.org/path/with@sign"
     assert redact_url_credentials(f"{message} {clean_url}") == (
-        f"https://[скрыто]@example.org/path socks5://[скрыто]@proxy:1080 {clean_url}"
+        f"HTTPS://[скрыто]@example.org/path socks5://[скрыто]@proxy:1080 {clean_url}"
     )

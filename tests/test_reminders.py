@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
@@ -8,93 +9,165 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.db import migrate
 from app.dialog import DialogStore
-from app.llm import Completion
+from app.llm import Completion, ModelError
 from app.mcp_client import ToolSession
-from app.reminder_time import ParsedReminder, parse_reminder, zone
+from app.reminder_time import ParsedReminder, ReminderCheck, check_reminder, zone
 from app.reminders import ReminderStore
 from app.routing import decide
 from app.tool_contracts import Lesson, ReminderArgs, ScheduleArgs
-from app.tool_dialog import card
+from app.tool_dialog import ToolConversation, card
 
 NOW = datetime.fromisoformat("2026-10-12T09:00:00+03:00")
 ZONE = zone("Europe/Moscow")
 SETTINGS = Settings(bot_token="fake", postgres_password="fake")
 
 
+def completion(data):
+    return Completion(json.dumps(data, ensure_ascii=False), "mock", 50, 25)
+
+
+def proposal(task, due):
+    return completion({"action": "add_reminder", "arguments": {"text": task, "remind_at": due}})
+
+
 @pytest.mark.parametrize(
-    ("phrase", "expected"),
+    ("phrase", "expected", "minutes"),
     [
-        ("в пятницу в 17:00", "2026-10-16T17:00:00+03:00"),
-        ("во вторник в 10:00", "2026-10-13T10:00:00+03:00"),
-        ("завтра в 17", "2026-10-13T17:00:00+03:00"),
-        ("через 3 минуты", "2026-10-12T09:03:00+03:00"),
-        ("через неделю в 10:00", "2026-10-19T10:00:00+03:00"),
-        ("через два часа", "2026-10-12T11:00:00+03:00"),
-        ("15 октября в 09:00", "2026-10-15T09:00:00+03:00"),
-        ("2026-10-15 в 09:00", "2026-10-15T09:00:00+03:00"),
+        ("в пятницу в 17:00", "2026-10-16T17:00:00+03:00", None),
+        ("во вторник в 10:00", "2026-10-13T10:00:00+03:00", None),
+        ("завтра в 17", "2026-10-13T17:00:00+03:00", None),
+        ("через 3 минуты", "2026-10-12T09:03:00+03:00", 3),
+        ("через неделю в 10:00", "2026-10-19T10:00:00+03:00", None),
+        ("через два часа", "2026-10-12T11:00:00+03:00", 120),
+        ("15 октября в 09:00", "2026-10-15T09:00:00+03:00", None),
+        ("2026-10-15 в 09:00", "2026-10-15T09:00:00+03:00", None),
+        ("через полтора часа", "2026-10-12T10:30:00+03:00", 90),
+        ("завтра в пять вечера", "2026-10-13T17:00:00+03:00", None),
     ],
 )
-def test_relative_time_and_complete_task(phrase, expected):
-    result = parse_reminder(f"Напомни {phrase} купить билет на субботу.", NOW, ZONE)
-    assert result.task == "купить билет на субботу"
-    assert result.remind_at.isoformat() == expected
+async def test_relative_time_and_complete_task(phrase, expected, minutes):
+    model = AsyncMock()
+    task = "купить билет на субботу"
+    check = {"kind": "new", "request": "Напомни", "when": phrase}
+    if minutes:
+        check["delay_minutes"] = minutes
+    else:
+        check["local_time"] = expected[:19]
+    model.complete.side_effect = [proposal(task, expected), completion(check)]
+    result = await decide(model, SETTINGS, f"Напомни {phrase} {task}.", NOW, ZONE.key, {}, [], 0.3)
+    assert result.accepted == ReminderArgs(text=task, remind_at=expected)
     assert result.issue is None
 
 
-def test_followup_retains_complete_task_and_rejects_bad_time():
-    draft = parse_reminder("Напомни отправить отчёт Анне", NOW, ZONE)
-    assert draft == ParsedReminder("отправить отчёт Анне", issue="time")
-    resolved = parse_reminder("через неделю в 10:00", NOW, ZONE, draft)
-    assert resolved.task == draft.task
-    assert resolved.remind_at.isoformat() == "2026-10-19T10:00:00+03:00"
-    assert parse_reminder("Напомни завтра перевести деньги", NOW, ZONE).issue == "time"
-    assert parse_reminder("Напомни завтра в 17:00", NOW, ZONE).issue == "task"
-    assert parse_reminder("Напомни сегодня в 08:00 встать", NOW, ZONE).issue == "past"
-    assert parse_reminder("Напомни завтра в 17:00 встать", NOW, None).issue == "timezone"
-    berlin = zone("Europe/Berlin")
-    assert parse_reminder("Напомни 25 октября в 02:30 встать", NOW, berlin).issue == "dst"
+async def test_no_mcp_classifies_meaning_without_blocking_ordinary_phrases(pg_pool):
+    await migrate(pg_pool)
+    model = AsyncMock()
+    service = ToolConversation(
+        DialogStore(pg_pool), model, SETTINGS, ToolSession(), clock=lambda: NOW
+    )
+    model.complete.side_effect = [
+        completion({"action": "respond"}),
+        Completion("Примеры на Python.", "mock", 50, 25),
+        completion({"action": "get_schedule", "arguments": {"date": "2026-10-13"}}),
+    ]
+    reply = await service.receive(11, "Приведи пару примеров на Python.", 1)
+    assert reply.text == "Примеры на Python."
+    reply = await service.receive(11, "Во сколько у меня завтра занятия?", 2)
+    assert "Инструмент сейчас недоступен" in reply.text
+    assert model.complete.await_count == 3
+
+
+async def test_flexible_reminder_and_draft_through_conversation(pg_pool):
+    await migrate(pg_pool)
+    model = AsyncMock()
+    tools = ToolSession()
+    tools.tools["add_reminder"] = AsyncMock(description="Согласие", inputSchema={})
+    service = ToolConversation(DialogStore(pg_pool), model, SETTINGS, tools, clock=lambda: NOW)
+    await service.reminders.set_timezone(11, ZONE.key)
+    task = "отправить отчёт Анне"
+    model.complete.side_effect = [
+        completion({"action": "clarify"}),
+        completion({"kind": "new", "request": "Не дай мне забыть"}),
+        proposal(task, "2026-10-19T10:00:00+03:00"),
+        completion(
+            {
+                "kind": "followup",
+                "when": "через неделю в 10:00",
+                "local_time": "2026-10-19T10:00:00",
+            }
+        ),
+    ]
+    reply = await service.receive(11, f"Не дай мне забыть {task}.", 1)
+    assert "Когда напомнить" in reply.text
+    assert (await service.reminders.draft(11, NOW)).task == task
+    result = await service.receive(11, "через неделю в 10:00", 2)
+    assert result.confirmation
+    assert f"{task}\n19.10.2026 10:00:00 (Europe/Moscow)" in result.text
+    assert await pg_pool.fetchval("SELECT count(*) FROM reminders") == 0
+
+
+def test_missing_time_task_timezone_past_and_dst():
+    def checked(when, local_time=None, task="встать", tz=ZONE):
+        check = ReminderCheck(kind="new", request="Напомни", when=when, local_time=local_time)
+        return check_reminder(f"Напомни {when} {task}", check, None, NOW, tz)
+
+    assert checked("завтра") == ParsedReminder("встать", issue="time")
+    tomorrow = datetime(2026, 10, 13, 17)
+    assert checked("завтра в 17", tomorrow, task="").issue == "task"
+    assert checked("завтра в 17", tomorrow, tz=None).issue == "timezone"
+    assert checked("сегодня в 08:00", datetime(2026, 10, 12, 8)).issue == "past"
+    assert (
+        checked("25 октября в 02:30", datetime(2026, 10, 25, 2, 30), tz=zone("Europe/Berlin")).issue
+        == "dst"
+    )
     with pytest.raises(ValueError, match="timezone"):
         zone("Moscow/Unknown")
 
 
-def test_reminder_tokens_keep_task_and_require_one_unambiguous_time():
-    parsed = parse_reminder("Напомни: завтра в 17:00, отправить отчёт Анне.", NOW, ZONE)
-    assert parsed == ParsedReminder(
-        "отправить отчёт Анне", datetime.fromisoformat("2026-10-13T17:00:00+03:00")
-    )
-    assert parse_reminder("Не напомни завтра в 17:00 про отчёт.", NOW, ZONE) is None
-    for query in (
-        "Напомни завтра в 17:00 или в 18:00 проверить отчёт.",
-        "Напомни 31 февраля в 18:00 проверить отчёт.",
-        "Напомни завтра в 5 вечера проверить отчёт.",
-    ):
-        parsed = parse_reminder(query, NOW, ZONE)
-        assert parsed.issue == "ambiguous"
-        assert parsed.remind_at is None
-
-
 @pytest.mark.parametrize(
-    ("query", "expected"),
+    "check",
     [
-        ("Покажи пары в ближайшее воскресенье.", "2026-10-18"),
-        ("Покажи пары сегодня или завтра.", None),
+        {"kind": "none"},
+        {"kind": "ambiguous"},
+        {"kind": "new", "request": "Напомни", "when": "придуманное время", "delay_minutes": 15},
+        {"kind": "followup", "when": "через 15 минут", "delay_minutes": 15},
+        {"kind": "new", "request": "Напомни", "delay_minutes": 15},
+        {"kind": "new", "request": "Напомни", "when": "через 15 минут", "actor_id": 11},
+        ModelError("empty"),
     ],
 )
-async def test_schedule_date_is_grounded_in_calendar_words(query, expected):
+async def test_unverified_request_cannot_produce_a_card(check):
     model = AsyncMock()
-    model.complete.return_value = Completion(
-        '{"action":"get_schedule","arguments":{"date":"2026-10-20"}}', "mock", 50, 25
+    model.complete.side_effect = [
+        proposal("встать", "2026-10-12T09:15:00+03:00"),
+        check if isinstance(check, ModelError) else completion(check),
+    ]
+    result = await decide(
+        model, SETTINGS, "Напомни через 15 минут встать", NOW, ZONE.key, {}, [], 0.3
     )
-    decision = await decide(model, SETTINGS, query, NOW, ZONE.key, {}, [], 0.3)
-    if expected is None:
-        assert decision.action == "clarify"
-        assert decision.accepted is None
-    else:
-        assert decision.action == "get_schedule"
-        assert decision.accepted == ScheduleArgs(date=expected)
+    assert result.action == "clarify"
+    assert result.accepted is None
 
 
-def test_date_and_clock_contracts_keep_iso_formats_without_patterns():
+async def test_schedule_gets_trusted_calendar_and_clarifies_alternatives():
+    model = AsyncMock()
+    model.complete.side_effect = [
+        completion({"action": "get_schedule", "arguments": {"date": "2026-10-18"}}),
+        completion({"action": "clarify"}),
+        completion({"kind": "none"}),
+    ]
+    route = await decide(
+        model, SETTINGS, "Покажи пары в ближайшее воскресенье.", NOW, ZONE.key, {}, [], 0.3
+    )
+    assert "воскресенье=2026-10-18" in model.complete.await_args.args[0][0]["content"]
+    assert route.accepted == ScheduleArgs(date="2026-10-18")
+    route = await decide(
+        model, SETTINGS, "Покажи пары сегодня или завтра.", NOW, ZONE.key, {}, [], 0.3
+    )
+    assert route.action == "clarify" and route.accepted is None
+
+
+def test_date_and_clock_patterns_are_published_and_validated():
     assert ReminderArgs(text="задача", remind_at="2026-10-13T17:00Z").remind_at.endswith("Z")
     assert ReminderArgs(
         text="задача", remind_at="2026-10-13T17:00:05.123456+03:00"
@@ -107,19 +180,31 @@ def test_date_and_clock_contracts_keep_iso_formats_without_patterns():
     for value in ("8:00", "08:00:00", "24:00"):
         with pytest.raises(ValidationError):
             Lesson(start=value, end="09:00", title="Занятие", location="А")
-    assert "pattern" not in ReminderArgs.model_json_schema()["properties"]["remind_at"]
+    for contract, key in [(ReminderArgs, "remind_at"), (ScheduleArgs, "date"), (Lesson, "start")]:
+        assert contract.model_json_schema()["properties"][key]["pattern"]
     assert ScheduleArgs.model_json_schema()["properties"]["date"]["format"] == "date"
 
 
-async def test_proposal_cannot_remove_recipient_or_change_time():
+@pytest.mark.parametrize(
+    ("task", "due"),
+    [
+        ("отправить отчёт", "2026-10-13T17:00:00+03:00"),
+        ("отправить отчёт Анне", "2026-10-13T18:00:00+03:00"),
+    ],
+)
+async def test_proposal_cannot_remove_recipient_or_change_time(task, due):
     model = AsyncMock()
-    model.complete.return_value = Completion(
-        '{"action":"add_reminder","arguments":{"text":"отправить отчёт",'
-        '"remind_at":"2026-10-13T18:00:00+03:00"}}',
-        "mock",
-        50,
-        25,
-    )
+    model.complete.side_effect = [
+        proposal(task, due),
+        completion(
+            {
+                "kind": "new",
+                "request": "Напомни",
+                "when": "завтра в 17:00",
+                "local_time": "2026-10-13T17:00:00",
+            }
+        ),
+    ]
     route = await decide(
         model,
         SETTINGS,
@@ -130,13 +215,13 @@ async def test_proposal_cannot_remove_recipient_or_change_time():
         [],
         0.3,
     )
-    assert route.proposal.arguments["text"] == "отправить отчёт"
-    assert route.issue == "grounded_correction"
-    assert route.accepted.model_dump() == {
-        "text": "отправить отчёт Анне",
-        "remind_at": "2026-10-13T17:00:00+03:00",
-    }
-    messages, temperature = model.complete.call_args.args
+    assert route.proposal.arguments["text"] == task
+    assert route.action == "clarify" and route.issue == "unverified"
+    assert route.accepted is None
+    messages, temperature = model.complete.call_args_list[0].args
+    verification = model.complete.call_args_list[1].args[0]
+    assert due not in verification[0]["content"]
+    assert verification[-1] == messages[-1]
     assert "additionalProperties" in messages[0]["content"]
     assert messages[-1]["content"].endswith("Анне.")
     assert temperature == 0.3
