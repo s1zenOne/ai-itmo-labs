@@ -1,8 +1,10 @@
+import asyncio
 import json
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import asyncpg
 import pytest
 from mcp import types
 from pydantic import ValidationError
@@ -10,8 +12,17 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.db import migrate
 from app.dialog import DialogStore
-from app.llm import Completion
-from app.materials import CATALOG, Catalog, Material, MaterialsResult, material_catalog
+from app.llm import Completion, Model, ModelError
+from app.materials import (
+    CATALOG,
+    Catalog,
+    Material,
+    MaterialsResult,
+    SearchArgs,
+    load_materials,
+    material_catalog,
+    search_materials,
+)
 from app.mcp_client import ToolSession
 from app.notifications import NotificationStore
 from app.specialists import POLICY, RouteDecision, SpecializedConversation
@@ -179,7 +190,7 @@ async def test_knowledge_uses_catalog_and_url_and_trace_is_private(agent, pg_poo
     )
     session.read_resource.return_value = resource_payload(material_catalog([source]))
     session.call_tool.return_value = tool_payload(MaterialsResult(matches=[source]))
-    model.complete.side_effect = [route("knowledge"), completion({"query": "кортеж"})]
+    model.complete.side_effect = [route("knowledge"), completion({"source_id": source.id})]
     request = "Объясни списки и кортежи. Метка для проверки приватности."
     reply = await service.receive(11, request, 1)
     assert "кортеж неизменяемый" in reply.text and reply.text.endswith("#python-sequences")
@@ -199,6 +210,8 @@ async def test_knowledge_uses_catalog_and_url_and_trace_is_private(agent, pg_poo
         fields = json.loads(row[0])
         assert fields.keys() == {
             "trace_id",
+            "span_id",
+            "parent_span_id",
             "position",
             "component",
             "operation",
@@ -254,3 +267,177 @@ def test_wrong_route_and_user_provenance_fields_fail_validation():
                 "actor_id": 1234,
             }
         )
+
+
+@pytest.mark.parametrize(
+    ("selection", "status"),
+    [
+        (completion({"source_id": "python-sequences"}), "ok"),
+        (completion("не JSON"), "fallback_invalid_choice"),
+        (completion({"source_id": "mcp"}), "fallback_invalid_choice"),
+        (ModelError("empty"), "fallback_empty"),
+        (ModelError("timeout"), "fallback_timeout"),
+    ],
+)
+async def test_python_question_retains_source_and_completion_parents(
+    agent, pg_pool, selection, status
+):
+    service, _, session = agent
+    query = "Чем список отличается от кортежа в Python?"
+    corpus = await load_materials()
+    catalog = material_catalog(corpus)
+    session.read_resource.return_value = resource_payload(catalog)
+    session.call_tool.return_value = tool_payload(search_materials(corpus, SearchArgs(query=query)))
+    service.model = Model(AsyncMock(), SETTINGS)
+    service.model._request = AsyncMock(side_effect=[route("knowledge"), selection])
+
+    reply = await service.receive(11, query, 1)
+    assert "Список можно менять" in reply.text and "Кортеж хранит" in reply.text
+    assert reply.text.endswith("#python-sequences")
+    session.call_tool.assert_awaited_once_with("search_materials", {"query": query}, meta=None)
+    assert catalog.model_dump_json() in service.model._request.await_args.args[0][0]["content"]
+    rows = await pg_pool.fetch(
+        """SELECT child.position, parent.component, parent.operation, parent.status
+           FROM trace_spans child JOIN trace_spans parent
+             ON child.trace_id = parent.trace_id AND child.parent_span_id = parent.span_id
+           WHERE child.component = 'llm' AND child.operation = 'completion'
+           ORDER BY child.position"""
+    )
+    assert [tuple(row.values()) for row in rows] == [
+        (2, "router", "select", "knowledge"),
+        (7, "knowledge", "select_source", status),
+    ]
+    text = await service.traces.render(11, None)
+    assert "этап 1 (router/select)" in text and "этап 6 (knowledge/select_source)" in text
+    assert query not in text and "Список можно менять" not in text
+    assert await pg_pool.fetchval("SELECT count(*) FROM confirmations") == 0
+
+
+async def test_schedule_decision_and_answer_have_distinct_parents(agent, pg_pool):
+    service, _, session = agent
+    service.model = Model(AsyncMock(), SETTINGS)
+    service.model._request = AsyncMock(
+        side_effect=[
+            route("schedule"),
+            completion({"action": "get_schedule", "arguments": {"date": "2026-12-09"}}),
+            completion("Ответ"),
+        ]
+    )
+    session.call_tool.return_value = tool_payload(
+        ScheduleResult(date="2026-12-09", timezone="Europe/Moscow", lessons=[])
+    )
+    await service.receive(11, "Какие у меня сегодня пары?", 1)
+    rows = await pg_pool.fetch(
+        """SELECT p.component, p.operation FROM trace_spans c JOIN trace_spans p
+           ON c.trace_id = p.trace_id AND c.parent_span_id = p.span_id
+           WHERE c.component = 'llm' ORDER BY c.position"""
+    )
+    assert [tuple(row.values()) for row in rows] == [
+        ("router", "select"),
+        ("schedule", "decide"),
+        ("schedule", "format_answer"),
+    ]
+
+
+async def test_no_catalog_hit_cannot_be_replaced_by_a_model_answer(agent):
+    service, model, session = agent
+    model.complete.return_value = route("knowledge")
+    session.read_resource.return_value = resource_payload(Catalog(entries=[]))
+    session.call_tool.return_value = tool_payload(MaterialsResult(matches=[]))
+    reply = await service.receive(11, "Расскажи о топологических пространствах.", 1)
+    assert reply.text == "По этой теме учебных материалов нет."
+    model.complete.assert_awaited_once()
+
+
+async def test_trace_context_is_local_to_task_and_resets_after_error():
+    trace = Trace(11, "user_query", NOW)
+
+    async def parallel(name):
+        with span(name, "handle") as parent:
+            await asyncio.sleep(0)
+            with span("llm", "completion") as child:
+                assert child.parent_span_id == parent.span_id
+
+    with record_trace(trace), span("supervisor", "dispatch") as root:
+        await asyncio.gather(parallel("knowledge"), parallel("schedule"))
+        with pytest.raises(RuntimeError), span("schedule", "fail"):
+            raise RuntimeError
+        with span("dialog", "answer") as last:
+            assert last.parent_span_id == root.span_id
+        with record_trace(Trace(22, "other", NOW)), span("router", "select") as nested:
+            assert nested.parent_span_id is None
+    assert len({item.span_id for item in trace.spans}) == len(trace.spans)
+
+
+async def test_existing_trace_rows_get_ids_without_invented_parents(pg_pool):
+    await migrate(pg_pool, through="003_agents.sql")
+    await DialogStore(pg_pool).preferences(11)
+    trace_id = uuid4()
+    await pg_pool.execute("INSERT INTO traces VALUES ($1, 11, $2, 'user_query')", trace_id, NOW)
+    await pg_pool.execute(
+        """INSERT INTO trace_spans (trace_id, position, component, operation, status, duration_ms)
+           VALUES ($1, 1, 'router', 'select', 'ok', 1), ($1, 2, 'llm', 'completion', 'ok', 1)""",
+        trace_id,
+    )
+    await migrate(pg_pool)
+    await migrate(pg_pool)
+    rows = await pg_pool.fetch("SELECT span_id, parent_span_id FROM trace_spans")
+    assert len({row["span_id"] for row in rows}) == 2
+    assert all(row["parent_span_id"] is None for row in rows)
+    text = await TraceStore(pg_pool).render(11, trace_id)
+    assert "llm/completion" in text and "этап 1" not in text
+
+
+async def test_reminder_verification_is_a_separate_stage_before_consent(agent, pg_pool):
+    service, _, session = agent
+    await service.reminders.set_timezone(11, "Europe/Moscow")
+    service.model = Model(AsyncMock(), SETTINGS)
+    service.model._request = AsyncMock(
+        side_effect=[
+            route("schedule"),
+            completion(
+                {
+                    "action": "add_reminder",
+                    "arguments": {
+                        "text": "позвонить Анне",
+                        "remind_at": "2026-12-09T10:30:00+03:00",
+                    },
+                }
+            ),
+            completion(
+                {
+                    "kind": "new",
+                    "request": "напомни мне",
+                    "when": "Через полтора часа",
+                    "delay_minutes": 90,
+                }
+            ),
+        ]
+    )
+    reply = await service.receive(11, "Через полтора часа напомни мне позвонить Анне.", 4)
+    assert reply.confirmation and "позвонить Анне" in reply.text and "10:30:00" in reply.text
+    rows = await pg_pool.fetch(
+        """SELECT p.component, p.operation FROM trace_spans c JOIN trace_spans p
+           ON c.trace_id = p.trace_id AND c.parent_span_id = p.span_id
+           WHERE c.component = 'llm' ORDER BY c.position"""
+    )
+    assert [tuple(row.values()) for row in rows] == [
+        ("router", "select"),
+        ("schedule", "decide"),
+        ("schedule", "verify_reminder"),
+    ]
+    session.call_tool.assert_not_awaited()
+    assert await pg_pool.fetchval("SELECT count(*) FROM reminders") == 0
+
+
+async def test_parent_must_belong_to_same_trace(agent, pg_pool):
+    store = TraceStore(pg_pool)
+    first, second = Trace(11, "user_query", NOW), Trace(11, "user_query", NOW)
+    with record_trace(first), span("schedule", "handle") as parent:
+        pass
+    await store.save(first)
+    with record_trace(second), span("llm", "completion") as child:
+        child.parent_span_id = parent.span_id
+    with pytest.raises(asyncpg.ForeignKeyViolationError):
+        await store.save(second)
+    assert await pg_pool.fetchval("SELECT count(*) FROM traces") == 1

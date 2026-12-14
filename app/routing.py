@@ -11,6 +11,7 @@ from app.dialog import context
 from app.llm import Completion, Model, ModelError
 from app.reminder_time import ParsedReminder, ReminderCheck, check_reminder, zone
 from app.tool_contracts import INPUTS, Contract, ErrorResult, ReminderArgs
+from app.traces import span
 
 Action = Literal[
     "respond",
@@ -168,25 +169,27 @@ async def decide(
     if may_remind and not route.issue and route.action in {"add_reminder", "clarify"}:
         # Keep the second interpretation independent of the proposed arguments and history.
         prompt = REMINDER_CHECK + (CHECK_REFINEMENT if refined else "") + reference
-        try:
-            route.verification = await model.complete(
-                context(prompt, source, [], settings), temperature, json_output=True
-            )
-            check = ReminderCheck.model_validate_json(route.verification.text)
-        except (ValidationError, ModelError) as exc:
-            if route.action == "add_reminder":
-                route.action, route.accepted = "clarify", None
-                route.issue = exc.code if isinstance(exc, ModelError) else "unverified"
-        else:
-            if check.kind != "none" or route.action == "add_reminder":
-                checked = check_reminder(source, check, route.accepted, now, tz, draft)
-                route.reminder = checked
-                if checked.issue:
-                    route.action, route.accepted, route.issue = "clarify", None, checked.issue
-                else:
-                    route.accepted = ReminderArgs(
-                        text=checked.task, remind_at=checked.remind_at.isoformat()
-                    )
+        with span("schedule", "verify_reminder") as step:
+            try:
+                route.verification = await model.complete(
+                    context(prompt, source, [], settings), temperature, json_output=True
+                )
+                check = ReminderCheck.model_validate_json(route.verification.text)
+            except (ValidationError, ModelError) as exc:
+                if route.action == "add_reminder":
+                    route.action, route.accepted = "clarify", None
+                    route.issue = exc.code if isinstance(exc, ModelError) else "unverified"
+            else:
+                if check.kind != "none" or route.action == "add_reminder":
+                    checked = check_reminder(source, check, route.accepted, now, tz, draft)
+                    route.reminder = checked
+                    if checked.issue:
+                        route.action, route.accepted, route.issue = "clarify", None, checked.issue
+                    else:
+                        route.accepted = ReminderArgs(
+                            text=checked.task, remind_at=checked.remind_at.isoformat()
+                        )
+            step.status = route.issue or route.action
         route.elapsed_ms = round((monotonic() - start) * 1000)
     return route
 
