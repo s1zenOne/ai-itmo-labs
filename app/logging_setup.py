@@ -1,26 +1,14 @@
 import logging
+import re
 from urllib.parse import unquote, urlsplit
 
 from app.config import Settings
 
+URL_CREDENTIALS = re.compile(r"(https?://|socks5://)[^\s/@:]+:[^\s/@]+@", re.IGNORECASE)
+
 
 def redact_url_credentials(text: str) -> str:
-    for scheme in ("http://", "https://", "socks5://"):
-        head, *parts = text.split(scheme)
-        for index, part in enumerate(parts):
-            authority, at, rest = part.partition("@")
-            username, colon, password = authority.partition(":")
-            if (
-                at
-                and colon
-                and username
-                and password
-                and "/" not in authority
-                and not any(char.isspace() for char in authority)
-            ):
-                parts[index] = f"[скрыто]@{rest}"
-        text = scheme.join([head, *parts])
-    return text
+    return URL_CREDENTIALS.sub(r"\1[скрыто]@", text)
 
 
 class SecretFilter(logging.Filter):

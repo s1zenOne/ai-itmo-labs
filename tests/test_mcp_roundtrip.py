@@ -50,6 +50,9 @@ async def test_real_mcp_independent_client_and_authorized_confirmation():
             names = {tool.name for tool in tools}
             assert {"get_weather", "get_weather_at", "get_schedule", "add_reminder"} <= names
             assert all(tool.inputSchema and tool.outputSchema for tool in tools)
+            schemas = {tool.name: tool.inputSchema["properties"] for tool in tools}
+            assert schemas["get_schedule"]["date"]["pattern"]
+            assert schemas["add_reminder"]["remind_at"]["pattern"]
             resources = (await independent.list_resources()).resources
             assert WEEK in {str(resource.uri) for resource in resources}
             week = await independent.read_resource(AnyUrl(WEEK))
